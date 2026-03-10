@@ -1,0 +1,1 @@
+{"task_id":"demo-001","workflow_type":"txt2img_flux","workflow_json":{"3":{"inputs":{"seed":123,"steps":20},"class_type":"KSampler"}},"required_models":["flux"],"required_nodes":["impact-pack"],"estimated_vram_mb":12000,"estimated_seconds":300,"max_node_attempts":3}

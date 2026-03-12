@@ -12,6 +12,7 @@ import (
 	"comfy-temporal-scheduler/internal/config"
 	"comfy-temporal-scheduler/internal/types"
 	"comfy-temporal-scheduler/internal/workflows"
+
 	"go.temporal.io/sdk/client"
 )
 
@@ -46,6 +47,14 @@ func main() {
 			continue
 		}
 		log.Printf("started workflow task=%s workflow_id=%s run_id=%s", task.TaskID, we.GetID(), we.GetRunID())
+		var result types.PromptResult
+		err = we.Get(context.Background(), &result)
+		if err != nil {
+			log.Printf("get result failed task=%s err=%v", task.TaskID, err)
+		}
+		b, _ := json.MarshalIndent(result.Outputs, "", "  ")
+		fmt.Println("workflow result:")
+		fmt.Println(string(b))
 	}
 	if err := scanner.Err(); err != nil {
 		log.Fatalf("scanner err: %v", err)

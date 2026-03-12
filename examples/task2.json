@@ -701,9 +701,9 @@
       }
     }
   },
-  "required_models": ["wan2.2"],
+  "required_models": ["A"],
   "required_nodes": [
-    "WanImageToVideo"
+    "A"
   ],
   "estimated_vram_mb": 32000,
   "estimated_seconds": 900,

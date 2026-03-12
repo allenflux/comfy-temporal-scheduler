@@ -10,9 +10,9 @@ import (
 	"comfy-temporal-scheduler/internal/activities"
 	"comfy-temporal-scheduler/internal/comfy"
 	"comfy-temporal-scheduler/internal/config"
-	"comfy-temporal-scheduler/internal/metrics"
 	"comfy-temporal-scheduler/internal/registry"
 	"comfy-temporal-scheduler/internal/types"
+
 	"github.com/redis/go-redis/v9"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
@@ -27,6 +27,8 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+
+	cc := comfy.NewClient(cfg.NodeAgent.ComfyBaseURL, cfg.NodeAgent.PollInterval, cfg.NodeAgent.HistoryTimeout)
 
 	go func() {
 		ticker := time.NewTicker(cfg.NodeAgent.HeartbeatEvery)
@@ -48,7 +50,9 @@ func main() {
 					VRAMSafetyRatio: cfg.NodeAgent.VRAMSafetyRatio,
 					LastHeartbeatAt: time.Now(),
 				}
-				gpu, err := metrics.ReadFirstGPU(ctx)
+				//gpu, err := metrics.ReadFirstGPU(ctx)
+				// 通过comfy获取gpu状态信息
+				gpu, err := cc.ReadFirstGPU(ctx)
 				if err == nil {
 					node.TotalVRAMMB = gpu.TotalVRAMMB
 					node.UsedVRAMMB = gpu.UsedVRAMMB
@@ -70,7 +74,7 @@ func main() {
 	}
 	defer c.Close()
 
-	cc := comfy.NewClient(cfg.NodeAgent.ComfyBaseURL, cfg.NodeAgent.PollInterval, cfg.NodeAgent.HistoryTimeout)
+	//cc := comfy.NewClient(cfg.NodeAgent.ComfyBaseURL, cfg.NodeAgent.PollInterval, cfg.NodeAgent.HistoryTimeout)
 	na := &activities.NodeActivities{Client: cc}
 	w := worker.New(c, taskQueue, worker.Options{})
 	w.RegisterActivity(na)

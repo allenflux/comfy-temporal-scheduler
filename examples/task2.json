@@ -703,12 +703,7 @@
   },
   "required_models": ["wan2.2"],
   "required_nodes": [
-    "VHS_VideoCombine",
-    "WanImageToVideo",
-    "LoadImageFromURLCached_ZHO",
-    "Power Lora Loader (rgthree)",
-    "PathchSageAttentionKJ",
-    "UnetLoaderGGUF"
+    "WanImageToVideo"
   ],
   "estimated_vram_mb": 32000,
   "estimated_seconds": 900,

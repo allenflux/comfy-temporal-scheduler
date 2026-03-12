@@ -172,6 +172,30 @@ func (c *Client) GetHistory(ctx context.Context, promptID string) (map[string]an
 	return data, nil
 }
 
+func (c *Client) GetResultOutputs(ctx context.Context, promptID string) (map[string]any, map[string]any, error) {
+	history, err := c.GetHistory(ctx, promptID)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	rawEntry, ok := history[promptID]
+	if !ok {
+		return nil, history, errors.New("prompt history not ready")
+	}
+
+	entry, ok := rawEntry.(map[string]any)
+	if !ok {
+		return nil, history, errors.New("invalid prompt history entry")
+	}
+
+	outputs, ok := entry["outputs"].(map[string]any)
+	if !ok {
+		return nil, history, errors.New("outputs not found in history")
+	}
+
+	return outputs, history, nil
+}
+
 func (c *Client) GetResultURL(ctx context.Context, promptID string) (string, map[string]any, error) {
 	history, err := c.GetHistory(ctx, promptID)
 	if err != nil {

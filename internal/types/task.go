@@ -49,6 +49,7 @@ type PromptSubmission struct {
 type PromptResult struct {
 	PromptID      string         `json:"prompt_id"`
 	NodeID        string         `json:"node_id"`
+	Outputs       map[string]any `json:"outputs,omitempty"` // ComfyUI outputs
 	ResultURL     string         `json:"result_url,omitempty"`
 	History       map[string]any `json:"history,omitempty"`
 	Status        string         `json:"status"`

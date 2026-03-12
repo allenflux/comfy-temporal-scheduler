@@ -1,0 +1,716 @@
+{
+  "task_id": "demo-002",
+  "workflow_type": "wan_i2v",
+  "workflow_json": {
+    "6": {
+      "inputs": {
+        "text": "The video, viewed from a first-person perspective, slowly focuses on the woman's head. The screen shows the lower bodies of a woman and a naked man.\n\nOral sex is depicted; the man holds the woman's head with one hand and deeply inserts his penis into her mouth. Semen flows from the woman's mouth.",
+        "clip": [
+          "38",
+          0
+        ]
+      },
+      "class_type": "CLIPTextEncode",
+      "_meta": {
+        "title": "CLIP TexPositive Prompt)"
+      }
+    },
+    "7": {
+      "inputs": {
+        "text": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走",
+        "clip": [
+          "38",
+          0
+        ]
+      },
+      "class_type": "CLIPTextEncode",
+      "_meta": {
+        "title": "CLIP Text Encode (Negative Prompt)"
+      }
+    },
+    "8": {
+      "inputs": {
+        "samples": [
+          "58",
+          0
+        ],
+        "vae": [
+          "39",
+          0
+        ]
+      },
+      "class_type": "VAEDecode",
+      "_meta": {
+        "title": "VAE解码"
+      }
+    },
+    "38": {
+      "inputs": {
+        "clip_name": "umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+        "type": "wan",
+        "device": "default"
+      },
+      "class_type": "CLIPLoader",
+      "_meta": {
+        "title": "加载CLIP"
+      }
+    },
+    "39": {
+      "inputs": {
+        "vae_name": "wan_2.1_vae.safetensors"
+      },
+      "class_type": "VAELoader",
+      "_meta": {
+        "title": "加载VAE"
+      }
+    },
+    "54": {
+      "inputs": {
+        "shift": 5,
+        "model": [
+          "135",
+          0
+        ]
+      },
+      "class_type": "ModelSamplingSD3",
+      "_meta": {
+        "title": "采样算法（SD3）"
+      }
+    },
+    "55": {
+      "inputs": {
+        "shift": 5,
+        "model": [
+          "136",
+          0
+        ]
+      },
+      "class_type": "ModelSamplingSD3",
+      "_meta": {
+        "title": "采样算法（SD3）"
+      }
+    },
+    "57": {
+      "inputs": {
+        "add_noise": "enable",
+        "noise_seed": 593048112578407,
+        "steps": 8,
+        "cfg": 1,
+        "sampler_name": "uni_pc",
+        "scheduler": "beta",
+        "start_at_step": 0,
+        "end_at_step": 4,
+        "return_with_leftover_noise": "enable",
+        "model": [
+          "54",
+          0
+        ],
+        "positive": [
+          "63",
+          0
+        ],
+        "negative": [
+          "63",
+          1
+        ],
+        "latent_image": [
+          "63",
+          2
+        ]
+      },
+      "class_type": "KSamplerAdvanced",
+      "_meta": {
+        "title": "K采样器（高级）"
+      }
+    },
+    "58": {
+      "inputs": {
+        "add_noise": "disable",
+        "noise_seed": 1083064176508034,
+        "steps": 8,
+        "cfg": 1,
+        "sampler_name": "uni_pc",
+        "scheduler": "beta",
+        "start_at_step": 4,
+        "end_at_step": 10000,
+        "return_with_leftover_noise": "disable",
+        "model": [
+          "55",
+          0
+        ],
+        "positive": [
+          "63",
+          0
+        ],
+        "negative": [
+          "63",
+          1
+        ],
+        "latent_image": [
+          "57",
+          0
+        ]
+      },
+      "class_type": "KSamplerAdvanced",
+      "_meta": {
+        "title": "K采样器（高级）"
+      }
+    },
+    "63": {
+      "inputs": {
+        "width": 480,
+        "height": 832,
+        "length": 81,
+        "batch_size": 1,
+        "positive": [
+          "6",
+          0
+        ],
+        "negative": [
+          "7",
+          0
+        ],
+        "vae": [
+          "39",
+          0
+        ],
+        "start_image": [
+          "123",
+          1
+        ]
+      },
+      "class_type": "WanImageToVideo",
+      "_meta": {
+        "title": "Wan图像到视频"
+      }
+    },
+    "116": {
+      "inputs": {
+        "frame_rate": 16,
+        "loop_count": 0,
+        "filename_prefix": "AnimateDiff",
+        "format": "video/h264-mp4",
+        "pix_fmt": "yuv420p",
+        "crf": 19,
+        "save_metadata": false,
+        "trim_to_audio": false,
+        "pingpong": false,
+        "save_output": true,
+        "images": [
+          "146",
+          0
+        ]
+      },
+      "class_type": "VHS_VideoCombine",
+      "_meta": {
+        "title": "Video Combine 🎥🅥🅗🅢"
+      }
+    },
+    "123": {
+      "inputs": {
+        "url": "https://cdni.crazysexpics.com/1280/1/127/12312465/12312465_002_82a3.jpg",
+        "filename_prefix": "img"
+      },
+      "class_type": "LoadImageFromURLCached_ZHO",
+      "_meta": {
+        "title": "Load Image From URL (Cached)"
+      }
+    },
+    "131": {
+      "inputs": {
+        "PowerLoraLoaderHeaderWidget": {
+          "type": "PowerLoraLoaderHeaderWidget"
+        },
+        "lora_1": {
+          "on": false,
+          "lora": "WAN-2.2-I2V-BreastPlay-HIGH-v2.safetensors",
+          "strength": 1
+        },
+        "lora_2": {
+          "on": false,
+          "lora": "lightx2v/lightx2v_I2V_14B_480p_cfg_step_distill_rank256_bf16.safetensors",
+          "strength": 0.8
+        },
+        "lora_3": {
+          "on": false,
+          "lora": "DR34ML4Y_I2V_14B_LOW.safetensors",
+          "strength": 0.8
+        },
+        "lora_4": {
+          "on": false,
+          "lora": "raena_qwen_image_lora_v0.1.safetensors",
+          "strength": 1
+        },
+        "lora_5": {
+          "on": false,
+          "lora": "yuanyao_qwen.safetensors",
+          "strength": 1
+        },
+        "lora_6": {
+          "on": false,
+          "lora": "Fantasy American Cartoon Style OPT - Qwen.safetensors",
+          "strength": 1
+        },
+        "lora_7": {
+          "on": false,
+          "lora": "kiki_qwen_v4.safetensors",
+          "strength": 1
+        },
+        "lora_8": {
+          "on": false,
+          "lora": "QwenAnimeStyle14.safetensors",
+          "strength": 1
+        },
+        "lora_9": {
+          "on": false,
+          "lora": "yuanyao_qwen.safetensors",
+          "strength": 1
+        },
+        "lora_10": {
+          "on": false,
+          "lora": "yky_000032000.safetensors",
+          "strength": 1
+        },
+        "lora_11": {
+          "on": false,
+          "lora": "Qwen_Snofs_1_3.safetensors",
+          "strength": 1
+        },
+        "lora_12": {
+          "on": false,
+          "lora": "Qwen_AnimeM1.safetensors",
+          "strength": 1
+        },
+        "lora_13": {
+          "on": false,
+          "lora": "Qwen_Anyconversionto3D style.safetensors",
+          "strength": 1
+        },
+        "lora_14": {
+          "on": false,
+          "lora": "Rope_bound_qwen.safetensors",
+          "strength": 1
+        },
+        "lora_15": {
+          "on": false,
+          "lora": "ZOEY-Qwen-Edit-人物一致性_Alpha.safetensors",
+          "strength": 1
+        },
+        "lora_16": {
+          "on": false,
+          "lora": "qwen-edit-layout-to-3d_000012500.safetensors",
+          "strength": 1
+        },
+        "lora_17": {
+          "on": false,
+          "lora": "特异点-一键转3D风格_V1.safetensors",
+          "strength": 1
+        },
+        "lora_18": {
+          "on": false,
+          "lora": "Qwen-Image-Edit-2509-Photo-to-Anime_000001000.safetensors",
+          "strength": 1
+        },
+        "lora_19": {
+          "on": false,
+          "lora": "girl_20.safetensors",
+          "strength": 1
+        },
+        "lora_20": {
+          "on": false,
+          "lora": "3Guofeng3_v34.safetensors",
+          "strength": 1
+        },
+        "lora_21": {
+          "on": false,
+          "lora": "qwen_3DCG_style_V1.safetensors",
+          "strength": 1
+        },
+        "lora_22": {
+          "on": false,
+          "lora": "kinky_Qwen10_sucky_real_tentacles_07_v04_30G-000002.safetensors",
+          "strength": 1
+        },
+        "lora_23": {
+          "on": false,
+          "lora": "qwen_MCNL_v1.0.safetensors",
+          "strength": 1
+        },
+        "lora_24": {
+          "on": false,
+          "lora": "d33p7hroa7_qwen.safetensors",
+          "strength": 1
+        },
+        "lora_25": {
+          "on": false,
+          "lora": "Qwen_GuitarBeauty20.safetensors",
+          "strength": 1
+        },
+        "lora_26": {
+          "on": false,
+          "lora": "Qwen千问汉服HanfuStyle1_衣袂翩跹.safetensors",
+          "strength": 1
+        },
+        "lora_27": {
+          "on": false,
+          "lora": "Qwenshuimohua.safetensors",
+          "strength": 1
+        },
+        "lora_28": {
+          "on": false,
+          "lora": "Qwen_LightingFiltersEffectsBackgrounds.safetensors",
+          "strength": 1
+        },
+        "lora_29": {
+          "on": false,
+          "lora": "pixar_style_v1.safetensors",
+          "strength": 1
+        },
+        "lora_30": {
+          "on": false,
+          "lora": "wacky-3D-qwen-p2_000001500.safetensors",
+          "strength": 1
+        },
+        "lora_31": {
+          "on": false,
+          "lora": "Facial_Cumshots_For_Qwen_Image_V1.safetensors",
+          "strength": 1
+        },
+        "lora_32": {
+          "on": false,
+          "lora": "Qwen_cmslt_2509_2.safetensors",
+          "strength": 1
+        },
+        "lora_33": {
+          "on": false,
+          "lora": "DreamLab_ArtistFonts_CursiveCalligraphy_QWEN.safetensors",
+          "strength": 1
+        },
+        "lora_34": {
+          "on": false,
+          "lora": "Qwen-cn-3.safetensors",
+          "strength": 1
+        },
+        "➕ Add Lora": "",
+        "model": [
+          "139",
+          0
+        ],
+        "clip": [
+          "38",
+          0
+        ]
+      },
+      "class_type": "Power Lora Loader (rgthree)",
+      "_meta": {
+        "title": "Power Lora Loader (rgthree)"
+      }
+    },
+    "132": {
+      "inputs": {
+        "PowerLoraLoaderHeaderWidget": {
+          "type": "PowerLoraLoaderHeaderWidget"
+        },
+        "lora_1": {
+          "on": false,
+          "lora": "lightx2v/lightx2v_I2V_14B_480p_cfg_step_distill_rank256_bf16.safetensors",
+          "strength": 1
+        },
+        "lora_2": {
+          "on": false,
+          "lora": "WAN-2.2-I2V-BreastPlay-LOW-v2.safetensors",
+          "strength": 0.8
+        },
+        "lora_3": {
+          "on": false,
+          "lora": "DR34ML4Y_I2V_14B_HIGH.safetensors",
+          "strength": 0.8
+        },
+        "lora_4": {
+          "on": false,
+          "lora": "raena_qwen_image_lora_v0.1.safetensors",
+          "strength": 1
+        },
+        "lora_5": {
+          "on": false,
+          "lora": "yuanyao_qwen.safetensors",
+          "strength": 1
+        },
+        "lora_6": {
+          "on": false,
+          "lora": "Fantasy American Cartoon Style OPT - Qwen.safetensors",
+          "strength": 1
+        },
+        "lora_7": {
+          "on": false,
+          "lora": "kiki_qwen_v4.safetensors",
+          "strength": 1
+        },
+        "lora_8": {
+          "on": false,
+          "lora": "QwenAnimeStyle14.safetensors",
+          "strength": 1
+        },
+        "lora_9": {
+          "on": false,
+          "lora": "yuanyao_qwen.safetensors",
+          "strength": 1
+        },
+        "lora_10": {
+          "on": false,
+          "lora": "yky_000032000.safetensors",
+          "strength": 1
+        },
+        "lora_11": {
+          "on": false,
+          "lora": "Qwen_Snofs_1_3.safetensors",
+          "strength": 1
+        },
+        "lora_12": {
+          "on": false,
+          "lora": "Qwen_AnimeM1.safetensors",
+          "strength": 1
+        },
+        "lora_13": {
+          "on": false,
+          "lora": "Qwen_Anyconversionto3D style.safetensors",
+          "strength": 1
+        },
+        "lora_14": {
+          "on": false,
+          "lora": "Rope_bound_qwen.safetensors",
+          "strength": 1
+        },
+        "lora_15": {
+          "on": false,
+          "lora": "ZOEY-Qwen-Edit-人物一致性_Alpha.safetensors",
+          "strength": 1
+        },
+        "lora_16": {
+          "on": false,
+          "lora": "qwen-edit-layout-to-3d_000012500.safetensors",
+          "strength": 1
+        },
+        "lora_17": {
+          "on": false,
+          "lora": "特异点-一键转3D风格_V1.safetensors",
+          "strength": 1
+        },
+        "lora_18": {
+          "on": false,
+          "lora": "Qwen-Image-Edit-2509-Photo-to-Anime_000001000.safetensors",
+          "strength": 1
+        },
+        "lora_19": {
+          "on": false,
+          "lora": "girl_20.safetensors",
+          "strength": 1
+        },
+        "lora_20": {
+          "on": false,
+          "lora": "3Guofeng3_v34.safetensors",
+          "strength": 1
+        },
+        "lora_21": {
+          "on": false,
+          "lora": "qwen_3DCG_style_V1.safetensors",
+          "strength": 1
+        },
+        "lora_22": {
+          "on": false,
+          "lora": "kinky_Qwen10_sucky_real_tentacles_07_v04_30G-000002.safetensors",
+          "strength": 1
+        },
+        "lora_23": {
+          "on": false,
+          "lora": "qwen_MCNL_v1.0.safetensors",
+          "strength": 1
+        },
+        "lora_24": {
+          "on": false,
+          "lora": "d33p7hroa7_qwen.safetensors",
+          "strength": 1
+        },
+        "lora_25": {
+          "on": false,
+          "lora": "Qwen_GuitarBeauty20.safetensors",
+          "strength": 1
+        },
+        "lora_26": {
+          "on": false,
+          "lora": "Qwen千问汉服HanfuStyle1_衣袂翩跹.safetensors",
+          "strength": 1
+        },
+        "lora_27": {
+          "on": false,
+          "lora": "Qwenshuimohua.safetensors",
+          "strength": 1
+        },
+        "lora_28": {
+          "on": false,
+          "lora": "Qwen_LightingFiltersEffectsBackgrounds.safetensors",
+          "strength": 1
+        },
+        "lora_29": {
+          "on": false,
+          "lora": "pixar_style_v1.safetensors",
+          "strength": 1
+        },
+        "lora_30": {
+          "on": false,
+          "lora": "wacky-3D-qwen-p2_000001500.safetensors",
+          "strength": 1
+        },
+        "lora_31": {
+          "on": false,
+          "lora": "Facial_Cumshots_For_Qwen_Image_V1.safetensors",
+          "strength": 1
+        },
+        "lora_32": {
+          "on": false,
+          "lora": "Qwen_cmslt_2509_2.safetensors",
+          "strength": 1
+        },
+        "lora_33": {
+          "on": false,
+          "lora": "DreamLab_ArtistFonts_CursiveCalligraphy_QWEN.safetensors",
+          "strength": 1
+        },
+        "lora_34": {
+          "on": false,
+          "lora": "Qwen-cn-3.safetensors",
+          "strength": 1
+        },
+        "➕ Add Lora": "",
+        "model": [
+          "138",
+          0
+        ],
+        "clip": [
+          "38",
+          0
+        ]
+      },
+      "class_type": "Power Lora Loader (rgthree)",
+      "_meta": {
+        "title": "Power Lora Loader (rgthree)"
+      }
+    },
+    "135": {
+      "inputs": {
+        "sage_attention": "auto",
+        "allow_compile": false,
+        "model": [
+          "132",
+          0
+        ]
+      },
+      "class_type": "PathchSageAttentionKJ",
+      "_meta": {
+        "title": "Patch Sage Attention KJ"
+      }
+    },
+    "136": {
+      "inputs": {
+        "sage_attention": "auto",
+        "allow_compile": false,
+        "model": [
+          "131",
+          0
+        ]
+      },
+      "class_type": "PathchSageAttentionKJ",
+      "_meta": {
+        "title": "Patch Sage Attention KJ"
+      }
+    },
+    "138": {
+      "inputs": {
+        "unet_name": "Wan2.2/smoothMixWan22I2VT2V_i2vHigh-Q5_K_S.gguf"
+      },
+      "class_type": "UnetLoaderGGUF",
+      "_meta": {
+        "title": "Unet Loader (GGUF)"
+      }
+    },
+    "139": {
+      "inputs": {
+        "unet_name": "Wan2.2/smoothMixWan22I2VT2V_i2vLow-Q5_K_S.gguf"
+      },
+      "class_type": "UnetLoaderGGUF",
+      "_meta": {
+        "title": "Unet Loader (GGUF)"
+      }
+    },
+    "142": {
+      "inputs": {
+        "model_name": "RealESRGAN_x2.pth"
+      },
+      "class_type": "UpscaleModelLoader",
+      "_meta": {
+        "title": "加载放大模型"
+      }
+    },
+    "143": {
+      "inputs": {
+        "upscale_model": [
+          "142",
+          0
+        ],
+        "image": [
+          "8",
+          0
+        ]
+      },
+      "class_type": "ImageUpscaleWithModel",
+      "_meta": {
+        "title": "使用模型放大图像"
+      }
+    },
+    "145": {
+      "inputs": {
+        "image": [
+          "143",
+          0
+        ]
+      },
+      "class_type": "GetImageSizeAndCount",
+      "_meta": {
+        "title": "Get Image Size & Count"
+      }
+    },
+    "146": {
+      "inputs": {
+        "aspect_ratio": "original",
+        "proportional_width": 1,
+        "proportional_height": 1,
+        "fit": "letterbox",
+        "method": "lanczos",
+        "round_to_multiple": "8",
+        "scale_to_side": "longest",
+        "scale_to_length": 1280,
+        "background_color": "#000000",
+        "image": [
+          "145",
+          0
+        ]
+      },
+      "class_type": "LayerUtility: ImageScaleByAspectRatio V2",
+      "_meta": {
+        "title": "图层工具：按宽高比缩放 V2"
+      }
+    }
+  },
+  "required_models": ["wan2.2"],
+  "required_nodes": [
+    "VHS_VideoCombine",
+    "WanImageToVideo",
+    "LoadImageFromURLCached_ZHO",
+    "Power Lora Loader (rgthree)",
+    "PathchSageAttentionKJ",
+    "UnetLoaderGGUF"
+  ],
+  "estimated_vram_mb": 32000,
+  "estimated_seconds": 900,
+  "max_node_attempts": 3
+}

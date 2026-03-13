@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"log"
 	"time"
 
 	"comfy-temporal-scheduler/internal/config"
@@ -27,14 +28,25 @@ func NewSchedulerService(r *repo.TaskRepo, tc *temporalx.Client, cfg config.Conf
 }
 
 func (s *SchedulerService) DispatchBatch(ctx context.Context, limit int) error {
-	tasks, err := s.repo.FetchAndMarkDispatching(ctx, limit)
+	workflowType, err := s.repo.PickNextRetryableWorkflowType(ctx)
+	if err != nil {
+		return err
+	}
+	if workflowType == "" {
+		return nil
+	}
+
+	tasks, err := s.repo.FetchAndMarkDispatchingByWorkflowType(ctx, workflowType, limit)
 	if err != nil {
 		return err
 	}
 
+	log.Printf("dispatch batch workflow_type=%s size=%d", workflowType, len(tasks))
+
 	for _, rec := range tasks {
 		_ = s.dispatchOne(ctx, rec)
 	}
+
 	return nil
 }
 

@@ -32,6 +32,14 @@ func (s *TaskService) CreateTaskHTTP(c *gin.Context) {
 		req.CreatedAt = time.Now()
 	}
 
+	if err := types.ValidateWorkflowType(req.WorkflowType); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":    "UNSUPPORTED_WORKFLOW_TYPE",
+			"message": err.Error(),
+		})
+		return
+	}
+
 	if err := s.repo.CreateTask(c.Request.Context(), req); err != nil {
 		if repo.IsDuplicateTaskErr(err) {
 			c.JSON(http.StatusOK, gin.H{

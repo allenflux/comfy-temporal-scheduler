@@ -45,6 +45,7 @@ func (r *TaskRepo) CreateTask(ctx context.Context, task types.ComfyTask) error {
 
 	row := &model.DispatchTask{
 		TaskID:             task.TaskID,
+		WorkflowType:       task.WorkflowType,
 		Status:             model.TaskStatusPending,
 		Priority:           task.Priority,
 		Payload:            string(b),
@@ -177,4 +178,97 @@ func (r *TaskRepo) MarkDispatchFailed(
 			ErrorMessage: errMsg,
 		}).Error
 	})
+}
+
+type WorkflowTypeCount struct {
+	WorkflowType string
+	Count        int64
+}
+
+func (r *TaskRepo) PickNextRetryableWorkflowType(ctx context.Context) (string, error) {
+	var row WorkflowTypeCount
+
+	err := r.db.WithContext(ctx).
+		Model(&model.DispatchTask{}).
+		Select("workflow_type, count(*) as count").
+		Where(
+			r.db.Where("status = ?", model.TaskStatusPending).
+				Or("status = ? AND next_retry_at IS NOT NULL AND next_retry_at <= ?", model.TaskStatusFailedRetryable, time.Now()),
+		).
+		Group("workflow_type").
+		Order("count(*) DESC").
+		Limit(1).
+		Scan(&row).Error
+
+	if err != nil {
+		return "", err
+	}
+	return row.WorkflowType, nil
+}
+
+func (r *TaskRepo) FetchAndMarkDispatchingByWorkflowType(
+	ctx context.Context,
+	workflowType string,
+	limit int,
+) ([]model.DispatchTask, error) {
+	if limit <= 0 {
+		limit = 1
+	}
+
+	var tasks []model.DispatchTask
+
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		now := time.Now()
+
+		// 1. 先把符合条件的任务锁出来
+		err := tx.
+			Clauses(clause.Locking{
+				Strength: "UPDATE",
+				Options:  "SKIP LOCKED",
+			}).
+			Where("workflow_type = ?", workflowType).
+			Where(
+				tx.Where("status = ?", model.TaskStatusPending).
+					Or("status = ? AND next_retry_at IS NOT NULL AND next_retry_at <= ?", model.TaskStatusFailedRetryable, now),
+			).
+			Order("priority DESC").
+			Order("created_at ASC").
+			Limit(limit).
+			Find(&tasks).Error
+		if err != nil {
+			return err
+		}
+
+		if len(tasks) == 0 {
+			return nil
+		}
+
+		// 2. 批量更新成 dispatching
+		ids := make([]uint64, 0, len(tasks))
+		for _, t := range tasks {
+			ids = append(ids, t.ID)
+		}
+
+		err = tx.Model(&model.DispatchTask{}).
+			Where("id IN ?", ids).
+			Updates(map[string]any{
+				"status":              model.TaskStatusDispatching,
+				"dispatch_started_at": now,
+				"updated_at":          now,
+			}).Error
+		if err != nil {
+			return err
+		}
+
+		// 3. 把内存里的 tasks 状态也同步一下，方便调用方直接用
+		for i := range tasks {
+			tasks[i].Status = model.TaskStatusDispatching
+			tasks[i].DispatchStartedAt = &now
+			tasks[i].UpdatedAt = now
+		}
+
+		return nil
+	})
+
+	return tasks, err
 }

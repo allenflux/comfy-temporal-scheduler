@@ -23,3 +23,4 @@ export COMFY_POLL_INTERVAL=3s
 export COMFY_HISTORY_TIMEOUT=2h
 
 cd /data/apps/comfy-temporal-scheduler
+exec /data/apps/comfy-temporal-scheduler/bin/node-agent

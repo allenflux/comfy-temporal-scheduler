@@ -1,0 +1,17 @@
+syntax = "proto3";
+
+package callback.v1;
+
+option go_package = "comfy-temporal-scheduler/internal/gen/callbackpb;callbackpb";
+
+message TaskCallbackEvent {
+  uint32 spec_version = 1;
+  string event_id = 2;
+  string task_id = 3;
+  string workflow_type = 4;
+  string status = 5;
+  string error_code = 6;
+  string error_message = 7;
+  string result_url = 8;
+  string finished_at = 9;
+}

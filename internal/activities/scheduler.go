@@ -79,7 +79,20 @@ func (a *SchedulerActivities) PickNodeActivity(ctx context.Context, task types.C
 	}
 	// todo print for debug
 	for i, n := range nodes {
-		fmt.Printf("nodes[%d] = %+v\n", i, n)
+		fmt.Printf(
+			"node[%d]\n"+
+				"  id=%s healthy=%t gpu=%s queue=%s\n"+
+				"  baseURL=%s\n"+
+				"  vram(total=%d used=%d free=%d) running=%d/%d\n"+
+				"  models=%v custom_nodes=%v\n"+
+				"  oom=%d err=%d cooldown=%v heartbeat=%v\n",
+			i,
+			n.NodeID, n.Healthy, n.GPUType, n.TaskQueue,
+			n.BaseURL,
+			n.TotalVRAMMB, n.UsedVRAMMB, n.FreeVRAMMB, n.RunningTasks, n.MaxConcurrency,
+			n.Models, n.CustomNodes,
+			n.RecentOOMCount, n.RecentErrorCount, n.CooldownUntil, n.LastHeartbeatAt,
+		)
 	}
 	return selector.PickBest(task, nodes, tried)
 }

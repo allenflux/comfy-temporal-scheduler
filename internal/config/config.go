@@ -43,12 +43,32 @@ type MQBridgeConfig struct {
 	TaskQueue string
 }
 
+type APIServiceConfig struct {
+	Addr                string
+	ReadTimeout         time.Duration
+	WriteTimeout        time.Duration
+	IdleTimeout         time.Duration
+	ShutdownTimeout     time.Duration
+	MaxBodyBytes        int64
+	DispatcherBatchSize int
+	DispatcherInterval  time.Duration
+}
+
+type MySQLConfig struct {
+	DSN             string
+	MaxOpenConns    int
+	MaxIdleConns    int
+	ConnMaxLifetime time.Duration
+}
+
 type Config struct {
-	Temporal  TemporalConfig
-	Redis     RedisConfig
-	Scheduler SchedulerConfig
-	NodeAgent NodeAgentConfig
-	MQBridge  MQBridgeConfig
+	Temporal   TemporalConfig
+	Redis      RedisConfig
+	Scheduler  SchedulerConfig
+	NodeAgent  NodeAgentConfig
+	MQBridge   MQBridgeConfig
+	APIService APIServiceConfig
+	MySQL      MySQLConfig
 }
 
 func Load() Config {
@@ -82,6 +102,22 @@ func Load() Config {
 		},
 		MQBridge: MQBridgeConfig{
 			TaskQueue: getenv("MQ_BRIDGE_TASK_QUEUE", "mq.bridge"),
+		},
+		APIService: APIServiceConfig{
+			Addr:                getenv("API_ADDR", ":8080"),
+			ReadTimeout:         duration(getenv("API_READ_TIMEOUT", "10s"), 10*time.Second),
+			WriteTimeout:        duration(getenv("API_WRITE_TIMEOUT", "30s"), 30*time.Second),
+			IdleTimeout:         duration(getenv("API_IDLE_TIMEOUT", "60s"), 60*time.Second),
+			ShutdownTimeout:     duration(getenv("API_SHUTDOWN_TIMEOUT", "10s"), 10*time.Second),
+			MaxBodyBytes:        int64(atoi(getenv("API_MAX_BODY_MB", "10"), 10)) * 1024 * 1024,
+			DispatcherBatchSize: atoi(getenv("API_DISPATCHER_BATCH_SIZE", "100"), 100),
+			DispatcherInterval:  duration(getenv("API_DISPATCHER_INTERVAL", "1s"), 1*time.Second),
+		},
+		MySQL: MySQLConfig{
+			DSN:             getenv("MYSQL_DSN", "root:123456@tcp(127.0.0.1:3306)/scheduler?parseTime=true&charset=utf8mb4&loc=Local"),
+			MaxOpenConns:    atoi(getenv("MYSQL_MAX_OPEN_CONNS", "100"), 100),
+			MaxIdleConns:    atoi(getenv("MYSQL_MAX_IDLE_CONNS", "20"), 20),
+			ConnMaxLifetime: duration(getenv("MYSQL_CONN_MAX_LIFETIME", "30m"), 30*time.Minute),
 		},
 	}
 }

@@ -20,6 +20,11 @@ type ComfyTask struct {
 	CreatedAt          time.Time         `json:"created_at,omitempty"`
 }
 
+type CreateTaskResp struct {
+	TaskID string `json:"task_id"`
+	Status string `json:"status"`
+}
+
 type NodeInfo struct {
 	NodeID             string    `json:"node_id"`
 	TaskQueue          string    `json:"task_queue"`

@@ -1,6 +1,7 @@
 package activities
 
 import (
+	"comfy-temporal-scheduler/internal/repo"
 	"context"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 
 type SchedulerActivities struct {
 	Registry *registry.RedisRegistry
+	TaskRepo *repo.TaskRepo
 }
 
 func (a *SchedulerActivities) ValidateTaskActivity(ctx context.Context, task types.ComfyTask) error {
@@ -75,6 +77,10 @@ func (a *SchedulerActivities) PickNodeActivity(ctx context.Context, task types.C
 	if err != nil {
 		return types.NodeInfo{}, err
 	}
+	// todo print for debug
+	for i, n := range nodes {
+		fmt.Printf("nodes[%d] = %+v\n", i, n)
+	}
 	return selector.PickBest(task, nodes, tried)
 }
 
@@ -116,4 +122,93 @@ func (a *SchedulerActivities) CallbackActivity(ctx context.Context, taskID strin
 	_ = callbackURL
 	fmt.Printf("callback task=%s result=%s\n", taskID, resultURL)
 	return nil
+}
+
+func (a *SchedulerActivities) MarkTaskRunningActivity(
+	ctx context.Context,
+	taskID string,
+	nodeID string,
+) error {
+	return a.TaskRepo.MarkRunning(ctx, taskID, nodeID)
+}
+
+func (a *SchedulerActivities) MarkTaskSuccessActivity(
+	ctx context.Context,
+	taskID string,
+	nodeID string,
+) error {
+	return a.TaskRepo.MarkSuccess(ctx, taskID, nodeID)
+}
+
+func (a *SchedulerActivities) MarkTaskFailedActivity(
+	ctx context.Context,
+	taskID string,
+	errCode string,
+	errMsg string,
+) error {
+	const defaultMaxAttempt = 3
+
+	final := false
+	attemptNo := 1
+	maxAttempt := defaultMaxAttempt
+
+	task, err := a.TaskRepo.GetByTaskID(ctx, taskID)
+	if err != nil {
+		// 查不到任务时，保守处理为最终失败，避免无限重试
+		final = true
+		return a.TaskRepo.MarkDispatchFailed(
+			ctx,
+			taskID,
+			errCode,
+			cut(errMsg, 900),
+			time.Now().Add(time.Minute),
+			attemptNo,
+			final,
+		)
+	}
+
+	if task.ScheduleAttempt > 0 {
+		attemptNo = task.ScheduleAttempt + 1
+	}
+	if task.MaxScheduleAttempt > 0 {
+		maxAttempt = task.MaxScheduleAttempt
+	}
+
+	if attemptNo >= maxAttempt {
+		final = true
+	}
+
+	nextRetryAt := time.Now().Add(backoffDuration(attemptNo))
+
+	return a.TaskRepo.MarkDispatchFailed(
+		ctx,
+		taskID,
+		errCode,
+		cut(errMsg, 900),
+		nextRetryAt,
+		attemptNo,
+		final,
+	)
+}
+
+func backoffDuration(attempt int) time.Duration {
+	switch {
+	case attempt <= 1:
+		return 30 * time.Second
+	case attempt == 2:
+		return 1 * time.Minute
+	case attempt == 3:
+		return 3 * time.Minute
+	case attempt <= 5:
+		return 5 * time.Minute
+	default:
+		return 10 * time.Minute
+	}
+}
+
+func cut(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n]
 }

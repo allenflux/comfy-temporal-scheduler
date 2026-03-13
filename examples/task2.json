@@ -701,9 +701,9 @@
       }
     }
   },
-  "required_models": ["A"],
+  "required_models": ["all"],
   "required_nodes": [
-    "A"
+    "all"
   ],
   "estimated_vram_mb": 32000,
   "estimated_seconds": 900,

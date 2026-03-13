@@ -1,12 +1,14 @@
 package main
 
 import (
+	"comfy-temporal-scheduler/internal/repo"
 	"log"
 
 	"comfy-temporal-scheduler/internal/activities"
 	"comfy-temporal-scheduler/internal/config"
 	"comfy-temporal-scheduler/internal/registry"
 	"comfy-temporal-scheduler/internal/workflows"
+
 	"github.com/redis/go-redis/v9"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
@@ -23,8 +25,17 @@ func main() {
 	}
 	defer c.Close()
 
+	db, err := repo.NewDB(cfg.MySQL)
+	if err != nil {
+		log.Fatalf("init gorm db failed: %v", err)
+	}
+	taskRepo := repo.NewTaskRepo(db)
+
 	w := worker.New(c, cfg.Scheduler.TaskQueue, worker.Options{})
-	sa := &activities.SchedulerActivities{Registry: reg}
+	sa := &activities.SchedulerActivities{
+		Registry: reg,
+		TaskRepo: taskRepo,
+	}
 	w.RegisterWorkflow(workflows.DispatchComfyTaskWorkflow)
 	w.RegisterActivity(sa)
 

@@ -6,6 +6,7 @@ import (
 
 	"comfy-temporal-scheduler/internal/activities"
 	"comfy-temporal-scheduler/internal/types"
+
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
@@ -42,11 +43,13 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 	for i := 0; i < maxAttempts; i++ {
 		var node types.NodeInfo
 		if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).PickNodeActivity, estimated, tried).Get(ctx, &node); err != nil {
+			// pick node error
+			_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkTaskFailedActivity, estimated.TaskID, "PickNodeActivityErr", err.Error()).Get(ctx, nil)
 			return types.PromptResult{}, err
 		}
 
 		logger.Info("dispatching task", "task_id", estimated.TaskID, "node_id", node.NodeID, "queue", node.TaskQueue)
-
+		_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkTaskRunningActivity, estimated.TaskID, node.NodeID).Get(ctx, nil)
 		nodeAO := workflow.ActivityOptions{
 			TaskQueue:              node.TaskQueue,
 			ScheduleToCloseTimeout: time.Duration(max(estimated.EstimatedSeconds, 300)+600) * time.Second,
@@ -64,6 +67,7 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 			if estimated.CallbackURL != "" {
 				_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).CallbackActivity, estimated.TaskID, result.ResultURL, estimated.CallbackURL).Get(ctx, nil)
 			}
+			_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkTaskSuccessActivity, estimated.TaskID, node.NodeID).Get(ctx, nil)
 			return result, nil
 		}
 

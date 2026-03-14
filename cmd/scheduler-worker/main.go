@@ -2,7 +2,10 @@ package main
 
 import (
 	"comfy-temporal-scheduler/internal/repo"
+	"comfy-temporal-scheduler/internal/storage/internals3"
 	"log"
+	"net/http"
+	"time"
 
 	"comfy-temporal-scheduler/internal/activities"
 	"comfy-temporal-scheduler/internal/config"
@@ -30,11 +33,17 @@ func main() {
 		log.Fatalf("init gorm db failed: %v", err)
 	}
 	taskRepo := repo.NewTaskRepo(db)
+	uploader, err := internals3.NewUploader(cfg.InternalS3)
+	if err != nil {
+		log.Fatalf("init internals3 uploader failed: %v", err)
+	}
 
 	w := worker.New(c, cfg.Scheduler.TaskQueue, worker.Options{})
 	sa := &activities.SchedulerActivities{
-		Registry: reg,
-		TaskRepo: taskRepo,
+		Registry:   reg,
+		TaskRepo:   taskRepo,
+		HTTPClient: &http.Client{Timeout: 30 * time.Second},
+		Uploader:   uploader,
 	}
 	w.RegisterWorkflow(workflows.DispatchComfyTaskWorkflow)
 	w.RegisterActivity(sa)

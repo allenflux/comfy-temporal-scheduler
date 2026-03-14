@@ -3,9 +3,9 @@ package activities
 import (
 	"comfy-temporal-scheduler/internal/repo"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -14,9 +14,14 @@ import (
 	"comfy-temporal-scheduler/internal/types"
 )
 
+type FileUploader interface {
+	UploadFile(ctx context.Context, key string, localPath string, contentType string) (string, error)
+}
 type SchedulerActivities struct {
-	Registry *registry.RedisRegistry
-	TaskRepo *repo.TaskRepo
+	Registry   *registry.RedisRegistry
+	TaskRepo   *repo.TaskRepo
+	HTTPClient *http.Client
+	Uploader   FileUploader
 }
 
 func (a *SchedulerActivities) ValidateTaskActivity(ctx context.Context, task types.ComfyTask) error {
@@ -128,19 +133,6 @@ func (a *SchedulerActivities) ClassifyErrorActivity(ctx context.Context, errText
 	default:
 		return "generic", nil
 	}
-}
-
-func (a *SchedulerActivities) CallbackActivity(ctx context.Context, taskID string, result types.PromptResult, callbackURL string) error {
-	// placeholder hook; replace with your HTTP callback or MQ publish.
-	_ = ctx
-	_ = callbackURL
-	fmt.Printf("callback task=%s ", taskID)
-	b, err := json.MarshalIndent(result, "", "  ")
-	if err != nil {
-		fmt.Printf("marshal PromptResult err: %v\n", err)
-	}
-	fmt.Println(string(b))
-	return nil
 }
 
 func (a *SchedulerActivities) MarkTaskRunningActivity(

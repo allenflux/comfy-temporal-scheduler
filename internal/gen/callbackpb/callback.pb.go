@@ -21,24 +21,274 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type CallbackEventType int32
+
+const (
+	CallbackEventType_CALLBACK_EVENT_TYPE_UNSPECIFIED    CallbackEventType = 0
+	CallbackEventType_CALLBACK_EVENT_TYPE_TASK_COMPLETED CallbackEventType = 1
+	CallbackEventType_CALLBACK_EVENT_TYPE_TASK_FAILED    CallbackEventType = 2
+)
+
+// Enum value maps for CallbackEventType.
+var (
+	CallbackEventType_name = map[int32]string{
+		0: "CALLBACK_EVENT_TYPE_UNSPECIFIED",
+		1: "CALLBACK_EVENT_TYPE_TASK_COMPLETED",
+		2: "CALLBACK_EVENT_TYPE_TASK_FAILED",
+	}
+	CallbackEventType_value = map[string]int32{
+		"CALLBACK_EVENT_TYPE_UNSPECIFIED":    0,
+		"CALLBACK_EVENT_TYPE_TASK_COMPLETED": 1,
+		"CALLBACK_EVENT_TYPE_TASK_FAILED":    2,
+	}
+)
+
+func (x CallbackEventType) Enum() *CallbackEventType {
+	p := new(CallbackEventType)
+	*p = x
+	return p
+}
+
+func (x CallbackEventType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CallbackEventType) Descriptor() protoreflect.EnumDescriptor {
+	return file_callback_proto_enumTypes[0].Descriptor()
+}
+
+func (CallbackEventType) Type() protoreflect.EnumType {
+	return &file_callback_proto_enumTypes[0]
+}
+
+func (x CallbackEventType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CallbackEventType.Descriptor instead.
+func (CallbackEventType) EnumDescriptor() ([]byte, []int) {
+	return file_callback_proto_rawDescGZIP(), []int{0}
+}
+
+type CallbackTaskStatus int32
+
+const (
+	CallbackTaskStatus_CALLBACK_TASK_STATUS_UNSPECIFIED CallbackTaskStatus = 0
+	CallbackTaskStatus_CALLBACK_TASK_STATUS_SUCCESS     CallbackTaskStatus = 1
+	CallbackTaskStatus_CALLBACK_TASK_STATUS_FAILED      CallbackTaskStatus = 2
+)
+
+// Enum value maps for CallbackTaskStatus.
+var (
+	CallbackTaskStatus_name = map[int32]string{
+		0: "CALLBACK_TASK_STATUS_UNSPECIFIED",
+		1: "CALLBACK_TASK_STATUS_SUCCESS",
+		2: "CALLBACK_TASK_STATUS_FAILED",
+	}
+	CallbackTaskStatus_value = map[string]int32{
+		"CALLBACK_TASK_STATUS_UNSPECIFIED": 0,
+		"CALLBACK_TASK_STATUS_SUCCESS":     1,
+		"CALLBACK_TASK_STATUS_FAILED":      2,
+	}
+)
+
+func (x CallbackTaskStatus) Enum() *CallbackTaskStatus {
+	p := new(CallbackTaskStatus)
+	*p = x
+	return p
+}
+
+func (x CallbackTaskStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CallbackTaskStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_callback_proto_enumTypes[1].Descriptor()
+}
+
+func (CallbackTaskStatus) Type() protoreflect.EnumType {
+	return &file_callback_proto_enumTypes[1]
+}
+
+func (x CallbackTaskStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CallbackTaskStatus.Descriptor instead.
+func (CallbackTaskStatus) EnumDescriptor() ([]byte, []int) {
+	return file_callback_proto_rawDescGZIP(), []int{1}
+}
+
+type WorkflowType int32
+
+const (
+	WorkflowType_WORKFLOW_TYPE_UNSPECIFIED WorkflowType = 0
+	WorkflowType_WORKFLOW_TYPE_WAN_T2V     WorkflowType = 1
+	WorkflowType_WORKFLOW_TYPE_WAN_I2V     WorkflowType = 2
+	WorkflowType_WORKFLOW_TYPE_FLUX_PULID  WorkflowType = 3
+	WorkflowType_WORKFLOW_TYPE_PONYXL      WorkflowType = 4
+	WorkflowType_WORKFLOW_TYPE_FACE_SWAP   WorkflowType = 5
+	WorkflowType_WORKFLOW_TYPE_GENERIC     WorkflowType = 6
+)
+
+// Enum value maps for WorkflowType.
+var (
+	WorkflowType_name = map[int32]string{
+		0: "WORKFLOW_TYPE_UNSPECIFIED",
+		1: "WORKFLOW_TYPE_WAN_T2V",
+		2: "WORKFLOW_TYPE_WAN_I2V",
+		3: "WORKFLOW_TYPE_FLUX_PULID",
+		4: "WORKFLOW_TYPE_PONYXL",
+		5: "WORKFLOW_TYPE_FACE_SWAP",
+		6: "WORKFLOW_TYPE_GENERIC",
+	}
+	WorkflowType_value = map[string]int32{
+		"WORKFLOW_TYPE_UNSPECIFIED": 0,
+		"WORKFLOW_TYPE_WAN_T2V":     1,
+		"WORKFLOW_TYPE_WAN_I2V":     2,
+		"WORKFLOW_TYPE_FLUX_PULID":  3,
+		"WORKFLOW_TYPE_PONYXL":      4,
+		"WORKFLOW_TYPE_FACE_SWAP":   5,
+		"WORKFLOW_TYPE_GENERIC":     6,
+	}
+)
+
+func (x WorkflowType) Enum() *WorkflowType {
+	p := new(WorkflowType)
+	*p = x
+	return p
+}
+
+func (x WorkflowType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (WorkflowType) Descriptor() protoreflect.EnumDescriptor {
+	return file_callback_proto_enumTypes[2].Descriptor()
+}
+
+func (WorkflowType) Type() protoreflect.EnumType {
+	return &file_callback_proto_enumTypes[2]
+}
+
+func (x WorkflowType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use WorkflowType.Descriptor instead.
+func (WorkflowType) EnumDescriptor() ([]byte, []int) {
+	return file_callback_proto_rawDescGZIP(), []int{2}
+}
+
+type CallbackOutputItem struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Filename  string                 `protobuf:"bytes,1,opt,name=filename,proto3" json:"filename,omitempty"`
+	Subfolder string                 `protobuf:"bytes,2,opt,name=subfolder,proto3" json:"subfolder,omitempty"`
+	Type      string                 `protobuf:"bytes,3,opt,name=type,proto3" json:"type,omitempty"`
+	// 最终给对方可下载的地址，应该是 S3 / CDN 地址
+	DownloadUrl string `protobuf:"bytes,4,opt,name=download_url,json=downloadUrl,proto3" json:"download_url,omitempty"`
+	// 原始 comfy view 地址，留作排查
+	OriginUrl string `protobuf:"bytes,5,opt,name=origin_url,json=originUrl,proto3" json:"origin_url,omitempty"`
+	// 上传后的对象 key
+	S3Key         string `protobuf:"bytes,6,opt,name=s3_key,json=s3Key,proto3" json:"s3_key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CallbackOutputItem) Reset() {
+	*x = CallbackOutputItem{}
+	mi := &file_callback_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CallbackOutputItem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CallbackOutputItem) ProtoMessage() {}
+
+func (x *CallbackOutputItem) ProtoReflect() protoreflect.Message {
+	mi := &file_callback_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CallbackOutputItem.ProtoReflect.Descriptor instead.
+func (*CallbackOutputItem) Descriptor() ([]byte, []int) {
+	return file_callback_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *CallbackOutputItem) GetFilename() string {
+	if x != nil {
+		return x.Filename
+	}
+	return ""
+}
+
+func (x *CallbackOutputItem) GetSubfolder() string {
+	if x != nil {
+		return x.Subfolder
+	}
+	return ""
+}
+
+func (x *CallbackOutputItem) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *CallbackOutputItem) GetDownloadUrl() string {
+	if x != nil {
+		return x.DownloadUrl
+	}
+	return ""
+}
+
+func (x *CallbackOutputItem) GetOriginUrl() string {
+	if x != nil {
+		return x.OriginUrl
+	}
+	return ""
+}
+
+func (x *CallbackOutputItem) GetS3Key() string {
+	if x != nil {
+		return x.S3Key
+	}
+	return ""
+}
+
 type TaskCallbackEvent struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SpecVersion   uint32                 `protobuf:"varint,1,opt,name=spec_version,json=specVersion,proto3" json:"spec_version,omitempty"`
 	EventId       string                 `protobuf:"bytes,2,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
-	TaskId        string                 `protobuf:"bytes,3,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
-	WorkflowType  string                 `protobuf:"bytes,4,opt,name=workflow_type,json=workflowType,proto3" json:"workflow_type,omitempty"`
-	Status        string                 `protobuf:"bytes,5,opt,name=status,proto3" json:"status,omitempty"`
-	ErrorCode     string                 `protobuf:"bytes,6,opt,name=error_code,json=errorCode,proto3" json:"error_code,omitempty"`
-	ErrorMessage  string                 `protobuf:"bytes,7,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
-	ResultUrl     string                 `protobuf:"bytes,8,opt,name=result_url,json=resultUrl,proto3" json:"result_url,omitempty"`
-	FinishedAt    string                 `protobuf:"bytes,9,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
+	EventType     CallbackEventType      `protobuf:"varint,3,opt,name=event_type,json=eventType,proto3,enum=callback.v1.CallbackEventType" json:"event_type,omitempty"`
+	TaskId        string                 `protobuf:"bytes,4,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
+	PromptId      string                 `protobuf:"bytes,5,opt,name=prompt_id,json=promptId,proto3" json:"prompt_id,omitempty"`
+	NodeId        string                 `protobuf:"bytes,6,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	WorkflowType  WorkflowType           `protobuf:"varint,7,opt,name=workflow_type,json=workflowType,proto3,enum=callback.v1.WorkflowType" json:"workflow_type,omitempty"`
+	Status        CallbackTaskStatus     `protobuf:"varint,8,opt,name=status,proto3,enum=callback.v1.CallbackTaskStatus" json:"status,omitempty"`
+	ErrorCode     string                 `protobuf:"bytes,9,opt,name=error_code,json=errorCode,proto3" json:"error_code,omitempty"`
+	ErrorMessage  string                 `protobuf:"bytes,10,opt,name=error_message,json=errorMessage,proto3" json:"error_message,omitempty"`
+	Outputs       []*CallbackOutputItem  `protobuf:"bytes,11,rep,name=outputs,proto3" json:"outputs,omitempty"`
+	CompletedAt   string                 `protobuf:"bytes,12,opt,name=completed_at,json=completedAt,proto3" json:"completed_at,omitempty"`
+	ExecutionTime string                 `protobuf:"bytes,13,opt,name=execution_time,json=executionTime,proto3" json:"execution_time,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TaskCallbackEvent) Reset() {
 	*x = TaskCallbackEvent{}
-	mi := &file_callback_proto_msgTypes[0]
+	mi := &file_callback_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -50,7 +300,7 @@ func (x *TaskCallbackEvent) String() string {
 func (*TaskCallbackEvent) ProtoMessage() {}
 
 func (x *TaskCallbackEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_callback_proto_msgTypes[0]
+	mi := &file_callback_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -63,7 +313,7 @@ func (x *TaskCallbackEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TaskCallbackEvent.ProtoReflect.Descriptor instead.
 func (*TaskCallbackEvent) Descriptor() ([]byte, []int) {
-	return file_callback_proto_rawDescGZIP(), []int{0}
+	return file_callback_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *TaskCallbackEvent) GetSpecVersion() uint32 {
@@ -80,6 +330,13 @@ func (x *TaskCallbackEvent) GetEventId() string {
 	return ""
 }
 
+func (x *TaskCallbackEvent) GetEventType() CallbackEventType {
+	if x != nil {
+		return x.EventType
+	}
+	return CallbackEventType_CALLBACK_EVENT_TYPE_UNSPECIFIED
+}
+
 func (x *TaskCallbackEvent) GetTaskId() string {
 	if x != nil {
 		return x.TaskId
@@ -87,18 +344,32 @@ func (x *TaskCallbackEvent) GetTaskId() string {
 	return ""
 }
 
-func (x *TaskCallbackEvent) GetWorkflowType() string {
+func (x *TaskCallbackEvent) GetPromptId() string {
 	if x != nil {
-		return x.WorkflowType
+		return x.PromptId
 	}
 	return ""
 }
 
-func (x *TaskCallbackEvent) GetStatus() string {
+func (x *TaskCallbackEvent) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *TaskCallbackEvent) GetWorkflowType() WorkflowType {
+	if x != nil {
+		return x.WorkflowType
+	}
+	return WorkflowType_WORKFLOW_TYPE_UNSPECIFIED
+}
+
+func (x *TaskCallbackEvent) GetStatus() CallbackTaskStatus {
 	if x != nil {
 		return x.Status
 	}
-	return ""
+	return CallbackTaskStatus_CALLBACK_TASK_STATUS_UNSPECIFIED
 }
 
 func (x *TaskCallbackEvent) GetErrorCode() string {
@@ -115,16 +386,23 @@ func (x *TaskCallbackEvent) GetErrorMessage() string {
 	return ""
 }
 
-func (x *TaskCallbackEvent) GetResultUrl() string {
+func (x *TaskCallbackEvent) GetOutputs() []*CallbackOutputItem {
 	if x != nil {
-		return x.ResultUrl
+		return x.Outputs
+	}
+	return nil
+}
+
+func (x *TaskCallbackEvent) GetCompletedAt() string {
+	if x != nil {
+		return x.CompletedAt
 	}
 	return ""
 }
 
-func (x *TaskCallbackEvent) GetFinishedAt() string {
+func (x *TaskCallbackEvent) GetExecutionTime() string {
 	if x != nil {
-		return x.FinishedAt
+		return x.ExecutionTime
 	}
 	return ""
 }
@@ -133,20 +411,48 @@ var File_callback_proto protoreflect.FileDescriptor
 
 const file_callback_proto_rawDesc = "" +
 	"\n" +
-	"\x0ecallback.proto\x12\vcallback.v1\"\xab\x02\n" +
+	"\x0ecallback.proto\x12\vcallback.v1\"\xbb\x01\n" +
+	"\x12CallbackOutputItem\x12\x1a\n" +
+	"\bfilename\x18\x01 \x01(\tR\bfilename\x12\x1c\n" +
+	"\tsubfolder\x18\x02 \x01(\tR\tsubfolder\x12\x12\n" +
+	"\x04type\x18\x03 \x01(\tR\x04type\x12!\n" +
+	"\fdownload_url\x18\x04 \x01(\tR\vdownloadUrl\x12\x1d\n" +
+	"\n" +
+	"origin_url\x18\x05 \x01(\tR\toriginUrl\x12\x15\n" +
+	"\x06s3_key\x18\x06 \x01(\tR\x05s3Key\"\xa1\x04\n" +
 	"\x11TaskCallbackEvent\x12!\n" +
 	"\fspec_version\x18\x01 \x01(\rR\vspecVersion\x12\x19\n" +
-	"\bevent_id\x18\x02 \x01(\tR\aeventId\x12\x17\n" +
-	"\atask_id\x18\x03 \x01(\tR\x06taskId\x12#\n" +
-	"\rworkflow_type\x18\x04 \x01(\tR\fworkflowType\x12\x16\n" +
-	"\x06status\x18\x05 \x01(\tR\x06status\x12\x1d\n" +
+	"\bevent_id\x18\x02 \x01(\tR\aeventId\x12=\n" +
 	"\n" +
-	"error_code\x18\x06 \x01(\tR\terrorCode\x12#\n" +
-	"\rerror_message\x18\a \x01(\tR\ferrorMessage\x12\x1d\n" +
+	"event_type\x18\x03 \x01(\x0e2\x1e.callback.v1.CallbackEventTypeR\teventType\x12\x17\n" +
+	"\atask_id\x18\x04 \x01(\tR\x06taskId\x12\x1b\n" +
+	"\tprompt_id\x18\x05 \x01(\tR\bpromptId\x12\x17\n" +
+	"\anode_id\x18\x06 \x01(\tR\x06nodeId\x12>\n" +
+	"\rworkflow_type\x18\a \x01(\x0e2\x19.callback.v1.WorkflowTypeR\fworkflowType\x127\n" +
+	"\x06status\x18\b \x01(\x0e2\x1f.callback.v1.CallbackTaskStatusR\x06status\x12\x1d\n" +
 	"\n" +
-	"result_url\x18\b \x01(\tR\tresultUrl\x12\x1f\n" +
-	"\vfinished_at\x18\t \x01(\tR\n" +
-	"finishedAtB=Z;comfy-temporal-scheduler/internal/gen/callbackpb;callbackpbb\x06proto3"
+	"error_code\x18\t \x01(\tR\terrorCode\x12#\n" +
+	"\rerror_message\x18\n" +
+	" \x01(\tR\ferrorMessage\x129\n" +
+	"\aoutputs\x18\v \x03(\v2\x1f.callback.v1.CallbackOutputItemR\aoutputs\x12!\n" +
+	"\fcompleted_at\x18\f \x01(\tR\vcompletedAt\x12%\n" +
+	"\x0eexecution_time\x18\r \x01(\tR\rexecutionTime*\x85\x01\n" +
+	"\x11CallbackEventType\x12#\n" +
+	"\x1fCALLBACK_EVENT_TYPE_UNSPECIFIED\x10\x00\x12&\n" +
+	"\"CALLBACK_EVENT_TYPE_TASK_COMPLETED\x10\x01\x12#\n" +
+	"\x1fCALLBACK_EVENT_TYPE_TASK_FAILED\x10\x02*}\n" +
+	"\x12CallbackTaskStatus\x12$\n" +
+	" CALLBACK_TASK_STATUS_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cCALLBACK_TASK_STATUS_SUCCESS\x10\x01\x12\x1f\n" +
+	"\x1bCALLBACK_TASK_STATUS_FAILED\x10\x02*\xd3\x01\n" +
+	"\fWorkflowType\x12\x1d\n" +
+	"\x19WORKFLOW_TYPE_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15WORKFLOW_TYPE_WAN_T2V\x10\x01\x12\x19\n" +
+	"\x15WORKFLOW_TYPE_WAN_I2V\x10\x02\x12\x1c\n" +
+	"\x18WORKFLOW_TYPE_FLUX_PULID\x10\x03\x12\x18\n" +
+	"\x14WORKFLOW_TYPE_PONYXL\x10\x04\x12\x1b\n" +
+	"\x17WORKFLOW_TYPE_FACE_SWAP\x10\x05\x12\x19\n" +
+	"\x15WORKFLOW_TYPE_GENERIC\x10\x06B=Z;comfy-temporal-scheduler/internal/gen/callbackpb;callbackpbb\x06proto3"
 
 var (
 	file_callback_proto_rawDescOnce sync.Once
@@ -160,16 +466,25 @@ func file_callback_proto_rawDescGZIP() []byte {
 	return file_callback_proto_rawDescData
 }
 
-var file_callback_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
+var file_callback_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_callback_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_callback_proto_goTypes = []any{
-	(*TaskCallbackEvent)(nil), // 0: callback.v1.TaskCallbackEvent
+	(CallbackEventType)(0),     // 0: callback.v1.CallbackEventType
+	(CallbackTaskStatus)(0),    // 1: callback.v1.CallbackTaskStatus
+	(WorkflowType)(0),          // 2: callback.v1.WorkflowType
+	(*CallbackOutputItem)(nil), // 3: callback.v1.CallbackOutputItem
+	(*TaskCallbackEvent)(nil),  // 4: callback.v1.TaskCallbackEvent
 }
 var file_callback_proto_depIdxs = []int32{
-	0, // [0:0] is the sub-list for method output_type
-	0, // [0:0] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	0, // 0: callback.v1.TaskCallbackEvent.event_type:type_name -> callback.v1.CallbackEventType
+	2, // 1: callback.v1.TaskCallbackEvent.workflow_type:type_name -> callback.v1.WorkflowType
+	1, // 2: callback.v1.TaskCallbackEvent.status:type_name -> callback.v1.CallbackTaskStatus
+	3, // 3: callback.v1.TaskCallbackEvent.outputs:type_name -> callback.v1.CallbackOutputItem
+	4, // [4:4] is the sub-list for method output_type
+	4, // [4:4] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_callback_proto_init() }
@@ -182,13 +497,14 @@ func file_callback_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_callback_proto_rawDesc), len(file_callback_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   1,
+			NumEnums:      3,
+			NumMessages:   2,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_callback_proto_goTypes,
 		DependencyIndexes: file_callback_proto_depIdxs,
+		EnumInfos:         file_callback_proto_enumTypes,
 		MessageInfos:      file_callback_proto_msgTypes,
 	}.Build()
 	File_callback_proto = out.File

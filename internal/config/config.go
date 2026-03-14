@@ -61,6 +61,15 @@ type MySQLConfig struct {
 	ConnMaxLifetime time.Duration
 }
 
+type InternalS3Config struct {
+	Endpoint         string
+	AccessKey        string
+	SecretKey        string
+	Bucket           string
+	PublicBaseURL    string
+	HealthCheckEvery time.Duration
+}
+
 type Config struct {
 	Temporal   TemporalConfig
 	Redis      RedisConfig
@@ -69,6 +78,7 @@ type Config struct {
 	MQBridge   MQBridgeConfig
 	APIService APIServiceConfig
 	MySQL      MySQLConfig
+	InternalS3 InternalS3Config
 }
 
 func Load() Config {
@@ -118,6 +128,14 @@ func Load() Config {
 			MaxOpenConns:    atoi(getenv("MYSQL_MAX_OPEN_CONNS", "100"), 100),
 			MaxIdleConns:    atoi(getenv("MYSQL_MAX_IDLE_CONNS", "20"), 20),
 			ConnMaxLifetime: duration(getenv("MYSQL_CONN_MAX_LIFETIME", "30m"), 30*time.Minute),
+		},
+		InternalS3: InternalS3Config{
+			Endpoint:         getenv("INTERNAL_S3_ENDPOINT", "http://116.50.46.150:9000/"),
+			AccessKey:        getenv("INTERNAL_S3_ACCESS_KEY", "rustfsadmin"),
+			SecretKey:        getenv("INTERNAL_S3_SECRET_KEY", "rustfsadmin"),
+			Bucket:           getenv("INTERNAL_S3_BUCKET", "scheduler"),
+			PublicBaseURL:    getenv("INTERNAL_S3_PUBLIC_BASE_URL", "http://localhost"),
+			HealthCheckEvery: duration(getenv("INTERNAL_S3_HEARTBEAT_EVERY", "5s"), 5*time.Second),
 		},
 	}
 }

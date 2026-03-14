@@ -63,6 +63,7 @@ type PromptResult struct {
 	PromptID      string         `json:"prompt_id"`
 	NodeID        string         `json:"node_id"`
 	OutputItems   []OutputItem   `json:"outputs,omitempty"` // ComfyUI outputs
+	WorkflowType  string         `json:"workflow_type"`
 	History       map[string]any `json:"history,omitempty"`
 	Status        string         `json:"status"`
 	CompletedAt   time.Time      `json:"completed_at"`

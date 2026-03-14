@@ -62,6 +62,7 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 		var result types.PromptResult
 		runErr := workflow.ExecuteActivity(nodeCtx, (*activities.NodeActivities).RunPromptOnNodeActivity, estimated, node).Get(nodeCtx, &result)
 		if runErr == nil {
+			result.WorkflowType = estimated.WorkflowType
 			_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkNodeSuccessActivity, node.NodeID).Get(ctx, nil)
 			_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).PersistResultActivity, estimated.TaskID, result).Get(ctx, nil)
 			if estimated.CallbackURL != "" {

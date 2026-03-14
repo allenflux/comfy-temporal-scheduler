@@ -4,14 +4,60 @@ package callback.v1;
 
 option go_package = "comfy-temporal-scheduler/internal/gen/callbackpb;callbackpb";
 
+enum CallbackEventType {
+  CALLBACK_EVENT_TYPE_UNSPECIFIED = 0;
+  CALLBACK_EVENT_TYPE_TASK_COMPLETED = 1;
+  CALLBACK_EVENT_TYPE_TASK_FAILED = 2;
+}
+
+enum CallbackTaskStatus {
+  CALLBACK_TASK_STATUS_UNSPECIFIED = 0;
+  CALLBACK_TASK_STATUS_SUCCESS = 1;
+  CALLBACK_TASK_STATUS_FAILED = 2;
+}
+
+enum WorkflowType {
+  WORKFLOW_TYPE_UNSPECIFIED = 0;
+  WORKFLOW_TYPE_WAN_T2V = 1;
+  WORKFLOW_TYPE_WAN_I2V = 2;
+  WORKFLOW_TYPE_FLUX_PULID = 3;
+  WORKFLOW_TYPE_PONYXL = 4;
+  WORKFLOW_TYPE_FACE_SWAP = 5;
+  WORKFLOW_TYPE_GENERIC = 6;
+}
+
+message CallbackOutputItem {
+  string filename = 1;
+  string subfolder = 2;
+  string type = 3;
+
+  // 最终给对方可下载的地址，应该是 S3 / CDN 地址
+  string download_url = 4;
+
+  // 原始 comfy view 地址，留作排查
+  string origin_url = 5;
+
+  // 上传后的对象 key
+  string s3_key = 6;
+}
+
 message TaskCallbackEvent {
   uint32 spec_version = 1;
   string event_id = 2;
-  string task_id = 3;
-  string workflow_type = 4;
-  string status = 5;
-  string error_code = 6;
-  string error_message = 7;
-  string result_url = 8;
-  string finished_at = 9;
+  CallbackEventType event_type = 3;
+
+  string task_id = 4;
+  string prompt_id = 5;
+  string node_id = 6;
+
+  WorkflowType workflow_type = 7;
+  CallbackTaskStatus status = 8;
+
+  string error_code = 9;
+  string error_message = 10;
+
+  repeated CallbackOutputItem outputs = 11;
+
+  string completed_at = 12;
+  string execution_time = 13;
 }

@@ -40,10 +40,16 @@ func main() {
 
 	w := worker.New(c, cfg.Scheduler.TaskQueue, worker.Options{})
 	sa := &activities.SchedulerActivities{
-		Registry:   reg,
-		TaskRepo:   taskRepo,
-		HTTPClient: &http.Client{Timeout: 30 * time.Second},
-		Uploader:   uploader,
+		Registry: reg,
+		TaskRepo: taskRepo,
+		HTTPClient: &http.Client{
+			Timeout: 30 * time.Second,
+			Transport: &http.Transport{
+				MaxIdleConns:        100,
+				MaxIdleConnsPerHost: 20,
+				IdleConnTimeout:     90 * time.Second,
+			}},
+		Uploader: uploader,
 	}
 	w.RegisterWorkflow(workflows.DispatchComfyTaskWorkflow)
 	w.RegisterActivity(sa)

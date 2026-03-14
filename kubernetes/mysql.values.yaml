@@ -1,0 +1,29 @@
+server:
+  config:
+    persistence:
+      defaultStore: default
+      visibilityStore: visibility
+      numHistoryShards: 512
+      datastores:
+        default:
+          sql:
+            createDatabase: false
+            manageSchema: true
+            pluginName: mysql8
+            driverName: mysql8
+            databaseName: temporal
+            connectAddr: "mysql-internal.database.svc.cluster.local:3306"
+            connectProtocol: tcp
+            user: temporal_user
+            password: "your_password"
+        visibility:
+          sql:
+            createDatabase: false
+            manageSchema: true
+            pluginName: mysql8
+            driverName: mysql8
+            databaseName: temporal_visibility
+            connectAddr: "mysql-internal.database.svc.cluster.local:3306"
+            connectProtocol: tcp
+            user: temporal_user
+            password: "your_password"

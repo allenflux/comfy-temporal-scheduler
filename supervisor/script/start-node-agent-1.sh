@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -e
 
-export TEMPORAL_ADDRESS=127.0.0.1:7233
-export TEMPORAL_NAMESPACE=default
+export TEMPORAL_ADDRESS=76.13.218.196:7233
+export TEMPORAL_NAMESPACE=comfy-temporal-scheduler
 
 export REDIS_ADDR=127.0.0.1:6379
 export REDIS_DB=0

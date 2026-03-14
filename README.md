@@ -1,7 +1,7 @@
 # Comfy Temporal Scheduler
 
 一个基于 **Temporal + Redis + ComfyUI + Loop Retry** 的分布式调度系统。
-
+部署在 temporal 平台 ，https://github.com/temporalio/helm-charts?tab=readme-ov-file 
 它的目标是把 AI 工作流任务稳定地分发到多个 ComfyUI 节点执行，并且支持：
 
 - API 接入任务

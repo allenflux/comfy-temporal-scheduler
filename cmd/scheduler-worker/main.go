@@ -3,6 +3,7 @@ package main
 import (
 	"comfy-temporal-scheduler/internal/repo"
 	"comfy-temporal-scheduler/internal/storage/internals3"
+	"comfy-temporal-scheduler/internal/temporalx"
 	"log"
 	"net/http"
 	"time"
@@ -22,7 +23,7 @@ func main() {
 	rdb := redis.NewClient(&redis.Options{Addr: cfg.Redis.Addr, Password: cfg.Redis.Password, DB: cfg.Redis.DB})
 	reg := registry.NewRedisRegistry(rdb, cfg.Redis.Prefix)
 
-	c, err := client.Dial(client.Options{HostPort: cfg.Temporal.HostPort, Namespace: cfg.Temporal.Namespace})
+	c, err := client.Dial(client.Options{HostPort: cfg.Temporal.HostPort, Namespace: cfg.Temporal.Namespace, Logger: &temporalx.StdLogger{}})
 	if err != nil {
 		log.Fatalf("create temporal client: %v", err)
 	}

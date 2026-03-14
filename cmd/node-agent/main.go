@@ -1,6 +1,7 @@
 package main
 
 import (
+	"comfy-temporal-scheduler/internal/temporalx"
 	"context"
 	"log"
 	"os/signal"
@@ -68,7 +69,7 @@ func main() {
 		}
 	}()
 
-	c, err := client.Dial(client.Options{HostPort: cfg.Temporal.HostPort, Namespace: cfg.Temporal.Namespace})
+	c, err := client.Dial(client.Options{HostPort: cfg.Temporal.HostPort, Namespace: cfg.Temporal.Namespace, Logger: &temporalx.StdLogger{}})
 	if err != nil {
 		log.Fatalf("create temporal client: %v", err)
 	}

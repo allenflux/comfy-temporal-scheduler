@@ -19,6 +19,7 @@ func NewClient(cfg config.Config) (*Client, error) {
 	c, err := client.Dial(client.Options{
 		HostPort:  cfg.Temporal.HostPort,
 		Namespace: cfg.Temporal.Namespace,
+		Logger:    &StdLogger{},
 	})
 	if err != nil {
 		return nil, err

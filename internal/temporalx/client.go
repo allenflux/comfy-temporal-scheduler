@@ -33,7 +33,7 @@ func (c *Client) Close() {
 
 func (c *Client) StartDispatchWorkflow(ctx context.Context, task types.ComfyTask) (string, string, error) {
 	we, err := c.raw.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
-		ID:        "comfy-" + task.TaskID,
+		ID:        task.TaskID,
 		TaskQueue: c.cfg.Scheduler.TaskQueue,
 	}, workflows.DispatchComfyTaskWorkflow, task)
 	if err != nil {

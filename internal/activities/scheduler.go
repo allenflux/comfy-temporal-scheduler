@@ -3,6 +3,7 @@ package activities
 import (
 	"comfy-temporal-scheduler/internal/repo"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -129,11 +130,16 @@ func (a *SchedulerActivities) ClassifyErrorActivity(ctx context.Context, errText
 	}
 }
 
-func (a *SchedulerActivities) CallbackActivity(ctx context.Context, taskID string, resultURL string, callbackURL string) error {
+func (a *SchedulerActivities) CallbackActivity(ctx context.Context, taskID string, result types.PromptResult, callbackURL string) error {
 	// placeholder hook; replace with your HTTP callback or MQ publish.
 	_ = ctx
 	_ = callbackURL
-	fmt.Printf("callback task=%s result=%s\n", taskID, resultURL)
+	fmt.Printf("callback task=%s ", taskID)
+	b, err := json.MarshalIndent(result, "", "  ")
+	if err != nil {
+		fmt.Printf("marshal PromptResult err: %v\n", err)
+	}
+	fmt.Println(string(b))
 	return nil
 }
 

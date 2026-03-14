@@ -2,6 +2,7 @@ package comfy
 
 import (
 	"bytes"
+	"comfy-temporal-scheduler/internal/types"
 	"context"
 	"encoding/json"
 	"errors"
@@ -172,30 +173,6 @@ func (c *Client) GetHistory(ctx context.Context, promptID string) (map[string]an
 	return data, nil
 }
 
-func (c *Client) GetResultOutputs(ctx context.Context, promptID string) (map[string]any, map[string]any, error) {
-	history, err := c.GetHistory(ctx, promptID)
-	if err != nil {
-		return nil, nil, err
-	}
-
-	rawEntry, ok := history[promptID]
-	if !ok {
-		return nil, history, errors.New("prompt history not ready")
-	}
-
-	entry, ok := rawEntry.(map[string]any)
-	if !ok {
-		return nil, history, errors.New("invalid prompt history entry")
-	}
-
-	outputs, ok := entry["outputs"].(map[string]any)
-	if !ok {
-		return nil, history, errors.New("outputs not found in history")
-	}
-
-	return outputs, history, nil
-}
-
 func (c *Client) GetResultURL(ctx context.Context, promptID string) (string, map[string]any, error) {
 	history, err := c.GetHistory(ctx, promptID)
 	if err != nil {
@@ -247,4 +224,89 @@ func toWebSocketURL(base string) (string, error) {
 		return "", fmt.Errorf("unsupported base url scheme %q", u.Scheme)
 	}
 	return strings.TrimRight(u.String(), "/"), nil
+}
+
+func (c *Client) ExtractResultOutputs(outputs map[string]any) []types.OutputItem {
+	if outputs == nil {
+		return []types.OutputItem{}
+	}
+
+	result := make([]types.OutputItem, 0)
+
+	for _, nodeRaw := range outputs {
+		nodeOutputs, ok := nodeRaw.(map[string]any)
+		if !ok {
+			continue
+		}
+
+		for _, mediaRaw := range nodeOutputs {
+			mediaList, ok := mediaRaw.([]any)
+			if !ok {
+				continue
+			}
+
+			for _, itemRaw := range mediaList {
+				item, ok := itemRaw.(map[string]any)
+				if !ok {
+					continue
+				}
+
+				itemType, _ := item["type"].(string)
+				if itemType != "output" {
+					continue
+				}
+
+				filename, _ := item["filename"].(string)
+				subfolder, _ := item["subfolder"].(string)
+
+				viewURL := fmt.Sprintf(
+					"%s/view?filename=%s&subfolder=%s&type=%s",
+					c.baseURL,
+					url.QueryEscape(filename),
+					url.QueryEscape(subfolder),
+					url.QueryEscape(itemType),
+				)
+
+				rawCopy := make(map[string]any, len(item))
+				for k, v := range item {
+					rawCopy[k] = v
+				}
+
+				result = append(result, types.OutputItem{
+					Filename:  filename,
+					Subfolder: subfolder,
+					Type:      itemType,
+					URL:       viewURL,
+					Raw:       rawCopy,
+				})
+			}
+		}
+	}
+
+	return result
+}
+
+func (c *Client) GetResultOutputs(ctx context.Context, promptID string) ([]types.OutputItem, map[string]any, error) {
+	history, err := c.GetHistory(ctx, promptID)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	rawEntry, ok := history[promptID]
+	if !ok {
+		return nil, history, errors.New("prompt history not ready")
+	}
+
+	entry, ok := rawEntry.(map[string]any)
+	if !ok {
+		return nil, history, errors.New("invalid prompt history entry")
+	}
+
+	outputs, ok := entry["outputs"].(map[string]any)
+	if !ok {
+		return nil, history, errors.New("outputs not found in history")
+	}
+
+	items := c.ExtractResultOutputs(outputs)
+	return items, history, nil
 }

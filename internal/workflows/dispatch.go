@@ -65,7 +65,7 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 			_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkNodeSuccessActivity, node.NodeID).Get(ctx, nil)
 			_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).PersistResultActivity, estimated.TaskID, result).Get(ctx, nil)
 			if estimated.CallbackURL != "" {
-				_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).CallbackActivity, estimated.TaskID, result.ResultURL, estimated.CallbackURL).Get(ctx, nil)
+				_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).CallbackActivity, estimated.TaskID, result, estimated.CallbackURL).Get(ctx, nil)
 			}
 			_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkTaskSuccessActivity, estimated.TaskID, node.NodeID).Get(ctx, nil)
 			return result, nil

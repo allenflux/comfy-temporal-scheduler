@@ -51,11 +51,18 @@ type PromptSubmission struct {
 	PromptID string `json:"prompt_id"`
 }
 
+type OutputItem struct {
+	Filename  string         `json:"filename"`
+	Subfolder string         `json:"subfolder"`
+	Type      string         `json:"type"`
+	URL       string         `json:"url"`
+	Raw       map[string]any `json:"raw,omitempty"`
+}
+
 type PromptResult struct {
 	PromptID      string         `json:"prompt_id"`
 	NodeID        string         `json:"node_id"`
-	Outputs       map[string]any `json:"outputs,omitempty"` // ComfyUI outputs
-	ResultURL     string         `json:"result_url,omitempty"`
+	OutputItems   []OutputItem   `json:"outputs,omitempty"` // ComfyUI outputs
 	History       map[string]any `json:"history,omitempty"`
 	Status        string         `json:"status"`
 	CompletedAt   time.Time      `json:"completed_at"`

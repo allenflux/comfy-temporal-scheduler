@@ -28,17 +28,15 @@ func (a *NodeActivities) RunPromptOnNodeActivity(ctx context.Context, task types
 		return types.PromptResult{}, fmt.Errorf("wait prompt failed: %w", err)
 	}
 
-	//resultURL, history, err := a.Client.GetResultURL(ctx, promptID)
-	outputs, history, err := a.Client.GetResultOutputs(ctx, promptID)
+	items, history, err := a.Client.GetResultOutputs(ctx, promptID)
 	if err != nil {
 		return types.PromptResult{}, fmt.Errorf("get result failed: %w", err)
 	}
 
 	return types.PromptResult{
-		PromptID: promptID,
-		NodeID:   node.NodeID,
-		//ResultURL:     resultURL,
-		Outputs:       outputs,
+		PromptID:      promptID,
+		NodeID:        node.NodeID,
+		OutputItems:   items,
 		History:       history,
 		Status:        "completed",
 		CompletedAt:   time.Now(),

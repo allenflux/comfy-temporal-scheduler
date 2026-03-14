@@ -44,12 +44,15 @@ type MQBridgeConfig struct {
 }
 
 type APIServiceConfig struct {
-	Addr                string
-	ReadTimeout         time.Duration
-	WriteTimeout        time.Duration
-	IdleTimeout         time.Duration
-	ShutdownTimeout     time.Duration
-	MaxBodyBytes        int64
+	Addr            string
+	ReadTimeout     time.Duration
+	WriteTimeout    time.Duration
+	IdleTimeout     time.Duration
+	ShutdownTimeout time.Duration
+	MaxBodyBytes    int64
+}
+
+type DispatcherConfig struct {
 	DispatcherBatchSize int
 	DispatcherInterval  time.Duration
 }
@@ -77,6 +80,7 @@ type Config struct {
 	NodeAgent  NodeAgentConfig
 	MQBridge   MQBridgeConfig
 	APIService APIServiceConfig
+	Dispatcher DispatcherConfig
 	MySQL      MySQLConfig
 	InternalS3 InternalS3Config
 }
@@ -114,14 +118,16 @@ func Load() Config {
 			TaskQueue: getenv("MQ_BRIDGE_TASK_QUEUE", "mq.bridge"),
 		},
 		APIService: APIServiceConfig{
-			Addr:                getenv("API_ADDR", ":8080"),
-			ReadTimeout:         duration(getenv("API_READ_TIMEOUT", "10s"), 10*time.Second),
-			WriteTimeout:        duration(getenv("API_WRITE_TIMEOUT", "30s"), 30*time.Second),
-			IdleTimeout:         duration(getenv("API_IDLE_TIMEOUT", "60s"), 60*time.Second),
-			ShutdownTimeout:     duration(getenv("API_SHUTDOWN_TIMEOUT", "10s"), 10*time.Second),
-			MaxBodyBytes:        int64(atoi(getenv("API_MAX_BODY_MB", "10"), 10)) * 1024 * 1024,
-			DispatcherBatchSize: atoi(getenv("API_DISPATCHER_BATCH_SIZE", "100"), 100),
-			DispatcherInterval:  duration(getenv("API_DISPATCHER_INTERVAL", "1s"), 1*time.Second),
+			Addr:            getenv("API_ADDR", ":8080"),
+			ReadTimeout:     duration(getenv("API_READ_TIMEOUT", "10s"), 10*time.Second),
+			WriteTimeout:    duration(getenv("API_WRITE_TIMEOUT", "30s"), 30*time.Second),
+			IdleTimeout:     duration(getenv("API_IDLE_TIMEOUT", "60s"), 60*time.Second),
+			ShutdownTimeout: duration(getenv("API_SHUTDOWN_TIMEOUT", "10s"), 10*time.Second),
+			MaxBodyBytes:    int64(atoi(getenv("API_MAX_BODY_MB", "10"), 10)) * 1024 * 1024,
+		},
+		Dispatcher: DispatcherConfig{
+			DispatcherBatchSize: atoi(getenv("DISPATCHER_BATCH_SIZE", "100"), 100),
+			DispatcherInterval:  duration(getenv("DISPATCHER_INTERVAL", "1s"), 1*time.Second),
 		},
 		MySQL: MySQLConfig{
 			DSN:             getenv("MYSQL_DSN", "root:123456@tcp(127.0.0.1:3306)/scheduler?parseTime=true&charset=utf8mb4&loc=Local"),
@@ -134,7 +140,7 @@ func Load() Config {
 			AccessKey:        getenv("INTERNAL_S3_ACCESS_KEY", "rustfsadmin"),
 			SecretKey:        getenv("INTERNAL_S3_SECRET_KEY", "rustfsadmin"),
 			Bucket:           getenv("INTERNAL_S3_BUCKET", "scheduler"),
-			PublicBaseURL:    getenv("INTERNAL_S3_PUBLIC_BASE_URL", "http://localhost"),
+			PublicBaseURL:    getenv("INTERNAL_S3_PUBLIC_BASE_URL", ""),
 			HealthCheckEvery: duration(getenv("INTERNAL_S3_HEARTBEAT_EVERY", "5s"), 5*time.Second),
 		},
 	}

@@ -23,3 +23,7 @@ build-node-agent:
 build-scheduler-api:
 	mkdir -p /data/apps/comfy-temporal-scheduler/bin
 	go build -o /data/apps/comfy-temporal-scheduler/bin/scheduler-api ./cmd/scheduler-api/
+
+build-scheduler-dispatcher:
+	mkdir -p /data/apps/comfy-temporal-scheduler/bin
+	go build -o /data/apps/comfy-temporal-scheduler/bin/node-agent ./cmd/scheduler-dispatcher/

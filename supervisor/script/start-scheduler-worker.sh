@@ -14,6 +14,12 @@ export REDIS_ADDR=127.0.0.1:6379
 export REDIS_DB=0
 export REDIS_PREFIX=cts
 
+export INTERNAL_S3_ENDPOINT=http://116.50.46.150:9000/
+export INTERNAL_S3_ACCESS_KEY=rustfsadmin
+export INTERNAL_S3_SECRET_KEY=rustfsadmin
+export INTERNAL_S3_BUCKET=scheduler
+export INTERNAL_S3_PUBLIC_BASE_URL=
+export INTERNAL_S3_HEARTBEAT_EVERY=5s
 
 cd /data/apps/comfy-temporal-scheduler
 exec /data/apps/comfy-temporal-scheduler/bin/scheduler-worker

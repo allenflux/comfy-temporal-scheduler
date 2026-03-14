@@ -9,11 +9,9 @@ import (
 	"syscall"
 
 	"comfy-temporal-scheduler/internal/config"
-	"comfy-temporal-scheduler/internal/dispatcher"
 	"comfy-temporal-scheduler/internal/repo"
 	"comfy-temporal-scheduler/internal/server"
 	"comfy-temporal-scheduler/internal/service"
-	"comfy-temporal-scheduler/internal/temporalx"
 )
 
 func main() {
@@ -24,26 +22,11 @@ func main() {
 		log.Fatalf("init gorm db failed: %v", err)
 	}
 
-	tc, err := temporalx.NewClient(cfg)
-	if err != nil {
-		log.Fatalf("init temporal client failed: %v", err)
-	}
-	defer tc.Close()
-
 	taskRepo := repo.NewTaskRepo(db)
 	taskSvc := service.NewTaskService(taskRepo)
-	schedulerSvc := service.NewSchedulerService(taskRepo, tc, cfg)
-
-	disp := dispatcher.NewLoop(
-		schedulerSvc,
-		cfg.APIService.DispatcherInterval,
-		cfg.APIService.DispatcherBatchSize,
-	)
 
 	rootCtx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
-
-	go disp.Start(rootCtx)
 
 	srv := server.NewHTTPServer(cfg, taskSvc)
 

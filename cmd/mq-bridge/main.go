@@ -52,7 +52,7 @@ func main() {
 		if err != nil {
 			log.Printf("get result failed task=%s err=%v", task.TaskID, err)
 		}
-		b, _ := json.MarshalIndent(result.Outputs, "", "  ")
+		b, _ := json.MarshalIndent(result.OutputItems, "", "  ")
 		fmt.Println("workflow result:")
 		fmt.Println(string(b))
 	}

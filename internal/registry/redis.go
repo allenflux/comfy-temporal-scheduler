@@ -3,11 +3,13 @@ package registry
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"time"
 
 	"comfy-temporal-scheduler/internal/types"
+
 	"github.com/redis/go-redis/v9"
 )
 
@@ -52,7 +54,7 @@ func (r *RedisRegistry) ListNodes(ctx context.Context) ([]types.NodeInfo, error)
 	nodes := make([]types.NodeInfo, 0, len(ids))
 	for _, id := range ids {
 		data, err := r.client.Get(ctx, r.nodeKey(id)).Bytes()
-		if err == redis.Nil {
+		if errors.Is(err, redis.Nil) {
 			continue
 		}
 		if err != nil {

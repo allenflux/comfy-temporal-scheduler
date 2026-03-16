@@ -10,7 +10,7 @@ proto-callback:
 		--go_out=paths=source_relative:internal/gen/callbackpb \
 		protobuf/callback/callback.proto
 
-build: build-scheduler-worker build-node-agent build-scheduler-api
+build: build-scheduler-worker build-node-agent build-scheduler-api build-scheduler-dispatcher
 
 build-scheduler-worker:
 	mkdir -p /data/apps/comfy-temporal-scheduler/bin

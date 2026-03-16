@@ -83,7 +83,7 @@ func (a *SchedulerActivities) CallbackActivity(
 	}
 
 	// 4. debug 打印
-	debugPrintCallbackProto(evt)
+	debugPrintCallbackProto(ctx, evt)
 
 	// 5. 调 callback API
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, callbackURL, bytes.NewReader(body))
@@ -258,8 +258,8 @@ func mapWorkflowType(result types.PromptResult) callbackpb.WorkflowType {
 	}
 }
 
-func debugPrintCallbackProto(evt *callbackpb.TaskCallbackEvent) {
-	logger := activity.GetLogger(context.Background())
+func debugPrintCallbackProto(ctx context.Context, evt *callbackpb.TaskCallbackEvent) {
+	logger := activity.GetLogger(ctx)
 	b, err := protojson.MarshalOptions{
 		Multiline:       true,
 		Indent:          "  ",

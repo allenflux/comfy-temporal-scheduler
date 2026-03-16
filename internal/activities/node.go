@@ -36,6 +36,7 @@ func (a *NodeActivities) RunPromptOnNodeActivity(ctx context.Context, task types
 	return types.PromptResult{
 		PromptID:      promptID,
 		NodeID:        node.NodeID,
+		WorkflowType:  task.WorkflowType,
 		OutputItems:   items,
 		History:       history,
 		Status:        "completed",

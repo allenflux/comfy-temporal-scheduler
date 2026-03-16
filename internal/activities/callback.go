@@ -5,10 +5,7 @@ import (
 	"comfy-temporal-scheduler/internal/gen/callbackpb"
 	"context"
 	"fmt"
-	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/proto"
 	"io"
-	"log"
 	"mime"
 	"net/http"
 	"os"
@@ -17,6 +14,10 @@ import (
 	"time"
 
 	"comfy-temporal-scheduler/internal/types"
+
+	"go.temporal.io/sdk/activity"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 )
 
 func (a *SchedulerActivities) CallbackActivity(
@@ -25,8 +26,9 @@ func (a *SchedulerActivities) CallbackActivity(
 	result types.PromptResult,
 	callbackURL string,
 ) error {
+	logger := activity.GetLogger(ctx)
 	if strings.TrimSpace(callbackURL) == "" {
-		log.Printf("callback skipped task=%s reason=empty_callback_url", taskID)
+		logger.Info("callback skipped task=%s reason=empty_callback_url", taskID)
 		return nil
 	}
 	if a.Uploader == nil {
@@ -106,7 +108,7 @@ func (a *SchedulerActivities) CallbackActivity(
 		)
 	}
 
-	log.Printf("callback success task=%s url=%s status=%d", taskID, callbackURL, resp.StatusCode)
+	logger.Info("callback success task=%s url=%s status=%d", taskID, callbackURL, resp.StatusCode)
 	return nil
 }
 
@@ -257,6 +259,7 @@ func mapWorkflowType(result types.PromptResult) callbackpb.WorkflowType {
 }
 
 func debugPrintCallbackProto(evt *callbackpb.TaskCallbackEvent) {
+	logger := activity.GetLogger(context.Background())
 	b, err := protojson.MarshalOptions{
 		Multiline:       true,
 		Indent:          "  ",
@@ -264,8 +267,8 @@ func debugPrintCallbackProto(evt *callbackpb.TaskCallbackEvent) {
 		EmitUnpopulated: true,
 	}.Marshal(evt)
 	if err != nil {
-		log.Printf("debugPrintCallbackProto marshal err=%v", err)
+		logger.Info("debugPrintCallbackProto marshal err=%v", err)
 		return
 	}
-	log.Printf("callback protobuf payload:\n%s", string(b))
+	logger.Info("callback protobuf payload:\n%s", string(b))
 }

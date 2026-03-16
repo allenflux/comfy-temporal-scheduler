@@ -26,4 +26,4 @@ build-scheduler-api:
 
 build-scheduler-dispatcher:
 	mkdir -p /data/apps/comfy-temporal-scheduler/bin
-	go build -o /data/apps/comfy-temporal-scheduler/bin/node-agent ./cmd/scheduler-dispatcher/
+	go build -o /data/apps/comfy-temporal-scheduler/bin/scheduler-dispatcher ./cmd/scheduler-dispatcher/

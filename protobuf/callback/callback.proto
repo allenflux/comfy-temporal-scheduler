@@ -16,16 +16,6 @@ enum CallbackTaskStatus {
   CALLBACK_TASK_STATUS_FAILED = 2;
 }
 
-enum WorkflowType {
-  WORKFLOW_TYPE_UNSPECIFIED = 0;
-  WORKFLOW_TYPE_WAN_T2V = 1;
-  WORKFLOW_TYPE_WAN_I2V = 2;
-  WORKFLOW_TYPE_FLUX_PULID = 3;
-  WORKFLOW_TYPE_PONYXL = 4;
-  WORKFLOW_TYPE_FACE_SWAP = 5;
-  WORKFLOW_TYPE_GENERIC = 6;
-}
-
 message CallbackOutputItem {
   string filename = 1;
   string subfolder = 2;
@@ -50,7 +40,7 @@ message TaskCallbackEvent {
   string prompt_id = 5;
   string node_id = 6;
 
-  WorkflowType workflow_type = 7;
+  string workflow_type = 7;
   CallbackTaskStatus status = 8;
 
   string error_code = 9;

@@ -241,21 +241,8 @@ func buildTaskCallbackEvent(taskID string, result types.PromptResult) *callbackp
 	}
 }
 
-func mapWorkflowType(result types.PromptResult) callbackpb.WorkflowType {
-	switch strings.TrimSpace(result.WorkflowType) {
-	case "wan_t2v":
-		return callbackpb.WorkflowType_WORKFLOW_TYPE_WAN_T2V
-	case "wan_i2v":
-		return callbackpb.WorkflowType_WORKFLOW_TYPE_WAN_I2V
-	case "flux_pulid":
-		return callbackpb.WorkflowType_WORKFLOW_TYPE_FLUX_PULID
-	case "ponyxl":
-		return callbackpb.WorkflowType_WORKFLOW_TYPE_PONYXL
-	case "face_swap":
-		return callbackpb.WorkflowType_WORKFLOW_TYPE_FACE_SWAP
-	default:
-		return callbackpb.WorkflowType_WORKFLOW_TYPE_GENERIC
-	}
+func mapWorkflowType(result types.PromptResult) string {
+	return result.WorkflowType
 }
 
 func debugPrintCallbackProto(ctx context.Context, evt *callbackpb.TaskCallbackEvent) {

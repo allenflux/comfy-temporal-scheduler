@@ -15,12 +15,12 @@ services:
       API_SHUTDOWN_TIMEOUT: "10s"
       API_MAX_BODY_MB: "20"
 
-      MYSQL_DSN: "root:password@tcp(127.0.0.1:3306)/scheduler?parseTime=true&charset=utf8mb4&loc=Local"
+      MYSQL_DSN: "root:password@tcp(10.147.17.9:3306)/scheduler?parseTime=true&charset=utf8mb4&loc=Local"
       MYSQL_MAX_OPEN_CONNS: "100"
       MYSQL_MAX_IDLE_CONNS: "20"
       MYSQL_CONN_MAX_LIFETIME: "30m"
 
-      REDIS_ADDR: "127.0.0.1:6379"
+      REDIS_ADDR: "10.147.17.9:6379"
       REDIS_PASSWORD: ""
       REDIS_DB: "0"
       REDIS_PREFIX: "cts"
@@ -34,12 +34,12 @@ services:
       TEMPORAL_NAMESPACE: "comfy-temporal-scheduler"
       SCHEDULER_TASK_QUEUE: "comfy.scheduler"
 
-      MYSQL_DSN: "root:password@tcp(127.0.0.1:3306)/scheduler?parseTime=true&charset=utf8mb4&loc=Local"
+      MYSQL_DSN: "root:password@tcp(10.147.17.9:3306)/scheduler?parseTime=true&charset=utf8mb4&loc=Local"
       MYSQL_MAX_OPEN_CONNS: "100"
       MYSQL_MAX_IDLE_CONNS: "20"
       MYSQL_CONN_MAX_LIFETIME: "30m"
 
-      REDIS_ADDR: "127.0.0.1:6379"
+      REDIS_ADDR: "10.147.17.9:6379"
       REDIS_PASSWORD: ""
       REDIS_DB: "0"
       REDIS_PREFIX: "cts"
@@ -60,12 +60,12 @@ services:
       TEMPORAL_NAMESPACE: "comfy-temporal-scheduler"
       SCHEDULER_TASK_QUEUE: "comfy.scheduler"
 
-      MYSQL_DSN: "root:password@tcp(127.0.0.1:3306)/scheduler?parseTime=true&charset=utf8mb4&loc=Local"
+      MYSQL_DSN: "root:password@tcp(10.147.17.9:3306)/scheduler?parseTime=true&charset=utf8mb4&loc=Local"
       MYSQL_MAX_OPEN_CONNS: "100"
       MYSQL_MAX_IDLE_CONNS: "20"
       MYSQL_CONN_MAX_LIFETIME: "30m"
 
-      REDIS_ADDR: "127.0.0.1:6379"
+      REDIS_ADDR: "10.147.17.9:6379"
       REDIS_PASSWORD: ""
       REDIS_DB: "0"
       REDIS_PREFIX: "cts"
@@ -81,7 +81,7 @@ services:
       TEMPORAL_ADDRESS: "76.13.218.196:7233"
       TEMPORAL_NAMESPACE: "comfy-temporal-scheduler"
 
-      REDIS_ADDR: "127.0.0.1:6379"
+      REDIS_ADDR: "10.147.17.9:6379"
       REDIS_PASSWORD: ""
       REDIS_DB: "0"
       REDIS_PREFIX: "cts"
@@ -108,7 +108,7 @@ services:
       TEMPORAL_ADDRESS: "76.13.218.196:7233"
       TEMPORAL_NAMESPACE: "comfy-temporal-scheduler"
 
-      REDIS_ADDR: "127.0.0.1:6379"
+      REDIS_ADDR: "10.147.17.9:6379"
       REDIS_PASSWORD: ""
       REDIS_DB: "0"
       REDIS_PREFIX: "cts"

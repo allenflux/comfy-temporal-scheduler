@@ -1,0 +1,128 @@
+version: "3.9"
+
+services:
+  scheduler-api:
+    image: comfy-scheduler-api:latest
+    container_name: scheduler-api
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      API_ADDR: ":8080"
+      API_READ_TIMEOUT: "10s"
+      API_WRITE_TIMEOUT: "30s"
+      API_IDLE_TIMEOUT: "60s"
+      API_SHUTDOWN_TIMEOUT: "10s"
+      API_MAX_BODY_MB: "20"
+
+      MYSQL_DSN: "root:password@tcp(127.0.0.1:3306)/scheduler?parseTime=true&charset=utf8mb4&loc=Local"
+      MYSQL_MAX_OPEN_CONNS: "100"
+      MYSQL_MAX_IDLE_CONNS: "20"
+      MYSQL_CONN_MAX_LIFETIME: "30m"
+
+      REDIS_ADDR: "127.0.0.1:6379"
+      REDIS_PASSWORD: ""
+      REDIS_DB: "0"
+      REDIS_PREFIX: "cts"
+
+  scheduler-worker:
+    image: comfy-scheduler-worker:latest
+    container_name: scheduler-worker
+    restart: unless-stopped
+    environment:
+      TEMPORAL_ADDRESS: "76.13.218.196:7233"
+      TEMPORAL_NAMESPACE: "comfy-temporal-scheduler"
+      SCHEDULER_TASK_QUEUE: "comfy.scheduler"
+
+      MYSQL_DSN: "root:password@tcp(127.0.0.1:3306)/scheduler?parseTime=true&charset=utf8mb4&loc=Local"
+      MYSQL_MAX_OPEN_CONNS: "100"
+      MYSQL_MAX_IDLE_CONNS: "20"
+      MYSQL_CONN_MAX_LIFETIME: "30m"
+
+      REDIS_ADDR: "127.0.0.1:6379"
+      REDIS_PASSWORD: ""
+      REDIS_DB: "0"
+      REDIS_PREFIX: "cts"
+
+      INTERNAL_S3_ENDPOINT: "http://116.50.46.150:9000/"
+      INTERNAL_S3_ACCESS_KEY: "rustfsadmin"
+      INTERNAL_S3_SECRET_KEY: "rustfsadmin"
+      INTERNAL_S3_BUCKET: "scheduler"
+      INTERNAL_S3_PUBLIC_BASE_URL: ""
+      INTERNAL_S3_HEARTBEAT_EVERY: "5s"
+
+  scheduler-dispatcher:
+    image: comfy-scheduler-dispatcher:latest
+    container_name: scheduler-dispatcher
+    restart: unless-stopped
+    environment:
+      TEMPORAL_ADDRESS: "76.13.218.196:7233"
+      TEMPORAL_NAMESPACE: "comfy-temporal-scheduler"
+      SCHEDULER_TASK_QUEUE: "comfy.scheduler"
+
+      MYSQL_DSN: "root:password@tcp(127.0.0.1:3306)/scheduler?parseTime=true&charset=utf8mb4&loc=Local"
+      MYSQL_MAX_OPEN_CONNS: "100"
+      MYSQL_MAX_IDLE_CONNS: "20"
+      MYSQL_CONN_MAX_LIFETIME: "30m"
+
+      REDIS_ADDR: "127.0.0.1:6379"
+      REDIS_PASSWORD: ""
+      REDIS_DB: "0"
+      REDIS_PREFIX: "cts"
+
+      API_DISPATCHER_BATCH_SIZE: "100"
+      API_DISPATCHER_INTERVAL: "1s"
+
+  node-agent-1:
+    image: comfy-node-agent:latest
+    container_name: node-agent-1
+    restart: unless-stopped
+    environment:
+      TEMPORAL_ADDRESS: "76.13.218.196:7233"
+      TEMPORAL_NAMESPACE: "comfy-temporal-scheduler"
+
+      REDIS_ADDR: "127.0.0.1:6379"
+      REDIS_PASSWORD: ""
+      REDIS_DB: "0"
+      REDIS_PREFIX: "cts"
+
+      NODE_ID: "node-1"
+      NODE_TASK_QUEUE: "comfy.node.node-1"
+      COMFY_BASE_URL: "http://10.200.0.11:8488"
+
+      NODE_MODELS: "all"
+      NODE_CUSTOM_NODES: "all"
+      NODE_GPU_TYPE: "H200"
+      NODE_MAX_CONCURRENCY: "1"
+      NODE_TOTAL_VRAM_MB: "141312"
+      NODE_VRAM_SAFETY_RATIO: "1.30"
+      NODE_HEARTBEAT_EVERY: "5s"
+      COMFY_POLL_INTERVAL: "3s"
+      COMFY_HISTORY_TIMEOUT: "2h"
+
+  node-agent-2:
+    image: comfy-node-agent:latest
+    container_name: node-agent-2
+    restart: unless-stopped
+    environment:
+      TEMPORAL_ADDRESS: "76.13.218.196:7233"
+      TEMPORAL_NAMESPACE: "comfy-temporal-scheduler"
+
+      REDIS_ADDR: "127.0.0.1:6379"
+      REDIS_PASSWORD: ""
+      REDIS_DB: "0"
+      REDIS_PREFIX: "cts"
+
+      NODE_ID: "node-2"
+      NODE_TASK_QUEUE: "comfy.node.node-2"
+      COMFY_BASE_URL: "http://10.200.0.11:8288"
+
+      NODE_MODELS: "all"
+      NODE_CUSTOM_NODES: "all"
+      NODE_GPU_TYPE: "H200"
+      NODE_MAX_CONCURRENCY: "1"
+      NODE_TOTAL_VRAM_MB: "141312"
+      NODE_VRAM_SAFETY_RATIO: "1.30"
+      NODE_HEARTBEAT_EVERY: "5s"
+      COMFY_POLL_INTERVAL: "3s"
+      COMFY_HISTORY_TIMEOUT: "2h"

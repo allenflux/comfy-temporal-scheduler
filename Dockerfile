@@ -3,10 +3,8 @@
 FROM golang:1.25 AS builder
 
 WORKDIR /src
-
 COPY go.mod go.sum ./
 RUN go mod download
-
 COPY . .
 
 ARG SERVICE=scheduler-api
@@ -23,16 +21,14 @@ WORKDIR /data/apps/comfy-temporal-scheduler
 ARG SERVICE=scheduler-api
 ARG START_SCRIPT=start-api-server.sh
 
-ENV SERVICE=${SERVICE}
-
 RUN mkdir -p /data/apps/comfy-temporal-scheduler/bin \
     /data/apps/comfy-temporal-scheduler/scripts
 
 COPY --from=builder /out/${SERVICE} /data/apps/comfy-temporal-scheduler/bin/${SERVICE}
-COPY ./scripts/${START_SCRIPT} /data/apps/comfy-temporal-scheduler/scripts/${START_SCRIPT}
+COPY ./scripts/${START_SCRIPT} /data/apps/comfy-temporal-scheduler/scripts/start.sh
 
-RUN chmod +x /data/apps/comfy-temporal-scheduler/scripts/${START_SCRIPT}
+RUN chmod +x /data/apps/comfy-temporal-scheduler/scripts/start.sh
 
 EXPOSE 8080
 
-CMD ["/bin/bash", "-lc", "exec /data/apps/comfy-temporal-scheduler/scripts/${START_SCRIPT}"]
+CMD ["/bin/bash", "/data/apps/comfy-temporal-scheduler/scripts/start.sh"]

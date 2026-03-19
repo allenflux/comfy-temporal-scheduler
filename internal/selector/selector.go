@@ -2,7 +2,6 @@ package selector
 
 import (
 	"errors"
-	"fmt"
 	"math"
 	"math/rand"
 	"time"
@@ -43,7 +42,7 @@ func PickBest(task types.ComfyTask, nodes []types.NodeInfo, tried map[string]boo
 			continue
 		}
 		score := calcScore(n)
-		fmt.Println("node_id-", n.NodeID, " score-", score)
+		//fmt.Println("node_id-", n.NodeID, " score-", score)
 		if score < bestScore {
 			candidate := n
 			best = &candidate

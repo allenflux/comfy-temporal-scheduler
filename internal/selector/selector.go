@@ -46,7 +46,7 @@ func PickBest(ctx context.Context, task types.ComfyTask, nodes []types.NodeInfo,
 			continue
 		}
 		score := calcScore(n)
-		logger.Info("node_id-", n.NodeID, " score-", score)
+		logger.Info("calc score", "node_id-", n.NodeID, " score-", score)
 		if score < bestScore {
 			candidate := n
 			best = &candidate

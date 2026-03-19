@@ -28,7 +28,10 @@ func (a *SchedulerActivities) CallbackActivity(
 ) error {
 	logger := activity.GetLogger(ctx)
 	if strings.TrimSpace(callbackURL) == "" {
-		logger.Info("callback skipped task=%s reason=empty_callback_url", taskID)
+		logger.Info("callback skipped",
+			"task_id", taskID,
+			"reason", "empty_callback_url",
+		)
 		return nil
 	}
 	if a.Uploader == nil {
@@ -108,7 +111,11 @@ func (a *SchedulerActivities) CallbackActivity(
 		)
 	}
 
-	logger.Info("callback success task=%s url=%s status=%d", taskID, callbackURL, resp.StatusCode)
+	logger.Info("callback success",
+		"task_id", taskID,
+		"callback_url", callbackURL,
+		"status_code", resp.StatusCode,
+	)
 	return nil
 }
 
@@ -254,8 +261,12 @@ func debugPrintCallbackProto(ctx context.Context, evt *callbackpb.TaskCallbackEv
 		EmitUnpopulated: true,
 	}.Marshal(evt)
 	if err != nil {
-		logger.Info("debugPrintCallbackProto marshal err=%v", err)
+		logger.Info("debugPrintCallbackProto marshal error",
+			"error", err,
+		)
 		return
 	}
-	logger.Info("callback protobuf payload:\n%s", string(b))
+	logger.Info("callback protobuf payload",
+		"payload", string(b),
+	)
 }

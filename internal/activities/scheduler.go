@@ -4,7 +4,6 @@ import (
 	"comfy-temporal-scheduler/internal/repo"
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -12,6 +11,8 @@ import (
 	"comfy-temporal-scheduler/internal/registry"
 	"comfy-temporal-scheduler/internal/selector"
 	"comfy-temporal-scheduler/internal/types"
+
+	"go.temporal.io/sdk/activity"
 )
 
 type FileUploader interface {
@@ -83,21 +84,26 @@ func (a *SchedulerActivities) PickNodeActivity(ctx context.Context, task types.C
 	if err != nil {
 		return types.NodeInfo{}, err
 	}
-	// todo print for debug
+	logger := activity.GetLogger(ctx)
 	for i, n := range nodes {
-		fmt.Printf(
-			"node[%d]\n"+
-				"  id=%s healthy=%t gpu=%s queue=%s\n"+
-				"  baseURL=%s\n"+
-				"  vram(total=%d used=%d free=%d) running=%d/%d\n"+
-				"  models=%v custom_nodes=%v\n"+
-				"  oom=%d err=%d cooldown=%v heartbeat=%v\n",
-			i,
-			n.NodeID, n.Healthy, n.GPUType, n.TaskQueue,
-			n.BaseURL,
-			n.TotalVRAMMB, n.UsedVRAMMB, n.FreeVRAMMB, n.RunningTasks, n.MaxConcurrency,
-			n.Models, n.CustomNodes,
-			n.RecentOOMCount, n.RecentErrorCount, n.CooldownUntil, n.LastHeartbeatAt,
+		logger.Info("candidate node",
+			"index", i,
+			"node_id", n.NodeID,
+			"healthy", n.Healthy,
+			"gpu_type", n.GPUType,
+			"task_queue", n.TaskQueue,
+			"base_url", n.BaseURL,
+			"total_vram_mb", n.TotalVRAMMB,
+			"used_vram_mb", n.UsedVRAMMB,
+			"free_vram_mb", n.FreeVRAMMB,
+			"running_tasks", n.RunningTasks,
+			"max_concurrency", n.MaxConcurrency,
+			"models", n.Models,
+			"custom_nodes", n.CustomNodes,
+			"recent_oom_count", n.RecentOOMCount,
+			"recent_error_count", n.RecentErrorCount,
+			"cooldown_until", n.CooldownUntil,
+			"last_heartbeat_at", n.LastHeartbeatAt,
 		)
 	}
 	return selector.PickBest(task, nodes, tried)

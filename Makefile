@@ -1,10 +1,10 @@
 IMAGE_REPO ?= flxu/comfy-temporal-scheduler
 IMAGE_TAG ?= latest
 
-API_IMAGE := $(IMAGE_REPO)/scheduler-api:$(IMAGE_TAG)
-WORKER_IMAGE := $(IMAGE_REPO)/scheduler-worker:$(IMAGE_TAG)
-DISPATCHER_IMAGE := $(IMAGE_REPO)/scheduler-dispatcher:$(IMAGE_TAG)
-NODE_AGENT_IMAGE := $(IMAGE_REPO)/node-agent:$(IMAGE_TAG)
+API_IMAGE := $(IMAGE_REPO)-scheduler-api:$(IMAGE_TAG)
+WORKER_IMAGE := $(IMAGE_REPO)-scheduler-worker:$(IMAGE_TAG)
+DISPATCHER_IMAGE := $(IMAGE_REPO)-scheduler-dispatcher:$(IMAGE_TAG)
+NODE_AGENT_IMAGE := $(IMAGE_REPO)-node-agent:$(IMAGE_TAG)
 
 .PHONY: proto proto-callback \
 	build build-scheduler-worker build-node-agent build-scheduler-api build-scheduler-dispatcher \

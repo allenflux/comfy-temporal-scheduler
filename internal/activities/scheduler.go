@@ -106,7 +106,7 @@ func (a *SchedulerActivities) PickNodeActivity(ctx context.Context, task types.C
 			"last_heartbeat_at", n.LastHeartbeatAt,
 		)
 	}
-	return selector.PickBest(task, nodes, tried)
+	return selector.PickBest(ctx, task, nodes, tried)
 }
 
 func (a *SchedulerActivities) MarkNodeFailureActivity(ctx context.Context, nodeID string, classification string) error {

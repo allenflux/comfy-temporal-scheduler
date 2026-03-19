@@ -1,16 +1,20 @@
 package selector
 
 import (
+	"context"
 	"errors"
 	"math"
 	"math/rand"
 	"time"
 
 	"comfy-temporal-scheduler/internal/types"
+
+	"go.temporal.io/sdk/activity"
 )
 
-func PickBest(task types.ComfyTask, nodes []types.NodeInfo, tried map[string]bool) (types.NodeInfo, error) {
+func PickBest(ctx context.Context, task types.ComfyTask, nodes []types.NodeInfo, tried map[string]bool) (types.NodeInfo, error) {
 	now := time.Now()
+	logger := activity.GetLogger(ctx)
 	bestScore := math.MaxFloat64
 	var best *types.NodeInfo
 	for i := range nodes {
@@ -42,7 +46,7 @@ func PickBest(task types.ComfyTask, nodes []types.NodeInfo, tried map[string]boo
 			continue
 		}
 		score := calcScore(n)
-		//fmt.Println("node_id-", n.NodeID, " score-", score)
+		logger.Info("node_id-", n.NodeID, " score-", score)
 		if score < bestScore {
 			candidate := n
 			best = &candidate

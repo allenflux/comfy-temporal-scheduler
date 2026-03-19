@@ -53,7 +53,7 @@ services:
       INTERNAL_S3_HEARTBEAT_EVERY: "5s"
 
   scheduler-dispatcher:
-    image: flxu/comfy-temporal-scheduler-scheduler-dispatche:latest
+    image: comfy-temporal-scheduler-scheduler-dispatcher:latest
     container_name: scheduler-dispatcher
     restart: unless-stopped
     environment:

@@ -1,6 +1,18 @@
+IMAGE_REPO ?= flxu/comfy-temporal-scheduler
+IMAGE_TAG ?= latest
+
+API_IMAGE := $(IMAGE_REPO):scheduler-api-$(IMAGE_TAG)
+WORKER_IMAGE := $(IMAGE_REPO):scheduler-worker-$(IMAGE_TAG)
+DISPATCHER_IMAGE := $(IMAGE_REPO):scheduler-dispatcher-$(IMAGE_TAG)
+NODE_AGENT_IMAGE := $(IMAGE_REPO):node-agent-$(IMAGE_TAG)
+
 .PHONY: proto proto-callback \
 	build build-scheduler-worker build-node-agent build-scheduler-api build-scheduler-dispatcher \
-	docker-build docker-build-scheduler-api docker-build-scheduler-worker docker-build-scheduler-dispatcher docker-build-node-agent
+	docker-build docker-build-scheduler-api docker-build-scheduler-worker docker-build-scheduler-dispatcher docker-build-node-agent \
+	docker-push docker-push-scheduler-api docker-push-scheduler-worker docker-push-scheduler-dispatcher docker-push-node-agent \
+	docker-pull docker-pull-scheduler-api docker-pull-scheduler-worker docker-pull-scheduler-dispatcher docker-pull-node-agent \
+	k8s-apply k8s-delete k8s-restart-api k8s-restart-worker k8s-restart-dispatcher k8s-restart-comfy \
+	k8s-logs-api k8s-logs-worker k8s-logs-dispatcher k8s-logs-node-agent k8s-logs-comfyui
 
 proto: proto-callback
 
@@ -36,25 +48,53 @@ docker-build-scheduler-api:
 	docker build \
 		--build-arg SERVICE=scheduler-api \
 		--build-arg START_SCRIPT=start-api-server.sh \
-		-t comfy-scheduler-api:latest .
+		-t $(API_IMAGE) .
 
 docker-build-scheduler-worker:
 	docker build \
 		--build-arg SERVICE=scheduler-worker \
 		--build-arg START_SCRIPT=start-scheduler-worker.sh \
-		-t comfy-scheduler-worker:latest .
+		-t $(WORKER_IMAGE) .
 
 docker-build-scheduler-dispatcher:
 	docker build \
 		--build-arg SERVICE=scheduler-dispatcher \
 		--build-arg START_SCRIPT=start-dispatcher-server.sh \
-		-t comfy-scheduler-dispatcher:latest .
+		-t $(DISPATCHER_IMAGE) .
 
 docker-build-node-agent:
 	docker build \
 		--build-arg SERVICE=node-agent \
 		--build-arg START_SCRIPT=start-node-agent.sh \
-		-t comfy-node-agent:latest .
+		-t $(NODE_AGENT_IMAGE) .
+
+docker-push: docker-push-scheduler-api docker-push-scheduler-worker docker-push-scheduler-dispatcher docker-push-node-agent
+
+docker-push-scheduler-api:
+	docker push $(API_IMAGE)
+
+docker-push-scheduler-worker:
+	docker push $(WORKER_IMAGE)
+
+docker-push-scheduler-dispatcher:
+	docker push $(DISPATCHER_IMAGE)
+
+docker-push-node-agent:
+	docker push $(NODE_AGENT_IMAGE)
+
+docker-pull: docker-pull-scheduler-api docker-pull-scheduler-worker docker-pull-scheduler-dispatcher docker-pull-node-agent
+
+docker-pull-scheduler-api:
+	docker pull $(API_IMAGE)
+
+docker-pull-scheduler-worker:
+	docker pull $(WORKER_IMAGE)
+
+docker-pull-scheduler-dispatcher:
+	docker pull $(DISPATCHER_IMAGE)
+
+docker-pull-node-agent:
+	docker pull $(NODE_AGENT_IMAGE)
 
 k8s-apply:
 	kubectl apply -f kubernetes/

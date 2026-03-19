@@ -55,3 +55,36 @@ docker-build-node-agent:
 		--build-arg SERVICE=node-agent \
 		--build-arg START_SCRIPT=start-node-agent.sh \
 		-t comfy-node-agent:latest .
+
+k8s-apply:
+	kubectl apply -f kubernetes/
+
+k8s-delete:
+	kubectl delete -f kubernetes/ --ignore-not-found=true
+
+k8s-restart-api:
+	kubectl rollout restart deployment/scheduler-api -n comfy
+
+k8s-restart-worker:
+	kubectl rollout restart deployment/scheduler-worker -n comfy
+
+k8s-restart-dispatcher:
+	kubectl rollout restart deployment/scheduler-dispatcher -n comfy
+
+k8s-restart-comfy:
+	kubectl rollout restart statefulset/comfy-stack -n comfy
+
+k8s-logs-api:
+	kubectl logs -f deployment/scheduler-api -n comfy
+
+k8s-logs-worker:
+	kubectl logs -f deployment/scheduler-worker -n comfy
+
+k8s-logs-dispatcher:
+	kubectl logs -f deployment/scheduler-dispatcher -n comfy
+
+k8s-logs-node-agent:
+	kubectl logs -f statefulset/comfy-stack -c node-agent -n comfy
+
+k8s-logs-comfyui:
+	kubectl logs -f statefulset/comfy-stack -c comfyui -n comfy

@@ -14,11 +14,11 @@ services:
       API_IDLE_TIMEOUT: "60s"
       API_SHUTDOWN_TIMEOUT: "10s"
       API_MAX_BODY_MB: "20"
-
-      MYSQL_DSN: "root:password@tcp(10.147.17.9:3306)/scheduler?parseTime=true&charset=utf8mb4&loc=Local"
-      MYSQL_MAX_OPEN_CONNS: "100"
-      MYSQL_MAX_IDLE_CONNS: "20"
-      MYSQL_CONN_MAX_LIFETIME: "30m"
+      DB_DRIVER: "postgres"
+      DSN: "host=10.147.17.9 port=5432 user=postgres password=mysecretpassword dbname=scheduler sslmode=disable TimeZone=Asia/Shanghai"
+      MAX_OPEN_CONNS: "100"
+      MAX_IDLE_CONNS: "20"
+      CONN_MAX_LIFETIME: "30m"
 
       REDIS_ADDR: "10.147.17.9:6379"
       REDIS_PASSWORD: ""
@@ -34,10 +34,11 @@ services:
       TEMPORAL_NAMESPACE: "comfy-temporal-scheduler"
       SCHEDULER_TASK_QUEUE: "comfy.scheduler"
 
-      MYSQL_DSN: "root:password@tcp(10.147.17.9:3306)/scheduler?parseTime=true&charset=utf8mb4&loc=Local"
-      MYSQL_MAX_OPEN_CONNS: "100"
-      MYSQL_MAX_IDLE_CONNS: "20"
-      MYSQL_CONN_MAX_LIFETIME: "30m"
+      DB_DRIVER: "postgres"
+      DSN: "host=10.147.17.9 port=5432 user=postgres password=mysecretpassword dbname=scheduler sslmode=disable TimeZone=Asia/Shanghai"
+      MAX_OPEN_CONNS: "100"
+      MAX_IDLE_CONNS: "20"
+      CONN_MAX_LIFETIME: "30m"
 
       REDIS_ADDR: "10.147.17.9:6379"
       REDIS_PASSWORD: ""
@@ -60,10 +61,11 @@ services:
       TEMPORAL_NAMESPACE: "comfy-temporal-scheduler"
       SCHEDULER_TASK_QUEUE: "comfy.scheduler"
 
-      MYSQL_DSN: "root:password@tcp(10.147.17.9:3306)/scheduler?parseTime=true&charset=utf8mb4&loc=Local"
-      MYSQL_MAX_OPEN_CONNS: "100"
-      MYSQL_MAX_IDLE_CONNS: "20"
-      MYSQL_CONN_MAX_LIFETIME: "30m"
+      DB_DRIVER: "postgres"
+      DSN: "host=10.147.17.9 port=5432 user=postgres password=mysecretpassword dbname=scheduler sslmode=disable TimeZone=Asia/Shanghai"
+      MAX_OPEN_CONNS: "100"
+      MAX_IDLE_CONNS: "20"
+      CONN_MAX_LIFETIME: "30m"
 
       REDIS_ADDR: "10.147.17.9:6379"
       REDIS_PASSWORD: ""

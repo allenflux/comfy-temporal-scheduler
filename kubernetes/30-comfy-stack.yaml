@@ -1,0 +1,85 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: comfy-stack-headless
+  namespace: comfy
+spec:
+  clusterIP: None
+  selector:
+    app: comfy-stack
+  ports:
+    - name: comfyui
+      port: 8188
+      targetPort: 8188
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: comfy-stack
+  namespace: comfy
+spec:
+  serviceName: comfy-stack-headless
+  replicas: 2
+  selector:
+    matchLabels:
+      app: comfy-stack
+  template:
+    metadata:
+      labels:
+        app: comfy-stack
+    spec:
+      containers:
+        - name: comfyui
+          image: your-comfyui-image:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8188
+          volumeMounts:
+            - name: models
+              mountPath: /opt/comfyui/models
+            - name: output
+              mountPath: /opt/comfyui/output
+          resources:
+            requests:
+              cpu: "1"
+              memory: "4Gi"
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "4"
+              memory: "16Gi"
+              nvidia.com/gpu: "1"
+
+        - name: node-agent
+          image: comfy-node-agent:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: comfy-common-config
+            - secretRef:
+                name: comfy-secret
+          env:
+            - name: NODE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: COMFY_BASE_URL
+              value: "http://127.0.0.1:8188"
+          volumeMounts:
+            - name: models
+              mountPath: /opt/comfyui/models
+            - name: output
+              mountPath: /opt/comfyui/output
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: comfy-models-pvc
+        - name: output
+          emptyDir: {}

@@ -1,0 +1,32 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: comfy-common-config
+  namespace: comfy
+data:
+  TEMPORAL_ADDRESS: "temporal-frontend.temporal:7233"
+  TEMPORAL_NAMESPACE: "comfy-temporal-scheduler"
+  SCHEDULER_TASK_QUEUE: "comfy.scheduler"
+
+  REDIS_ADDR: "redis.default.svc.cluster.local:6379"
+  REDIS_DB: "0"
+  REDIS_PREFIX: "cts"
+
+  MAX_OPEN_CONNS: "100"
+  MAX_IDLE_CONNS: "20"
+  CONN_MAX_LIFETIME: "30m"
+
+  API_READ_TIMEOUT: "10s"
+  API_WRITE_TIMEOUT: "30s"
+  API_IDLE_TIMEOUT: "60s"
+  API_SHUTDOWN_TIMEOUT: "10s"
+  API_MAX_BODY_MB: "20"
+
+  API_DISPATCHER_BATCH_SIZE: "100"
+  API_DISPATCHER_INTERVAL: "1s"
+
+  INTERNAL_S3_HEARTBEAT_EVERY: "5s"
+
+  NODE_HEARTBEAT_EVERY: "5s"
+  COMFY_POLL_INTERVAL: "3s"
+  COMFY_HISTORY_TIMEOUT: "2h"

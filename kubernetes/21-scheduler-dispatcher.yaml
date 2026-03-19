@@ -1,0 +1,31 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scheduler-dispatcher
+  namespace: comfy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: scheduler-dispatcher
+  template:
+    metadata:
+      labels:
+        app: scheduler-dispatcher
+    spec:
+      containers:
+        - name: scheduler-dispatcher
+          image: comfy-scheduler-dispatcher:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: comfy-common-config
+            - secretRef:
+                name: comfy-secret
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"

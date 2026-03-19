@@ -29,7 +29,7 @@ func main() {
 	}
 	defer c.Close()
 
-	db, err := repo.NewDB(cfg.MySQL)
+	db, err := repo.NewDB(cfg.DB)
 	if err != nil {
 		log.Fatalf("init gorm db failed: %v", err)
 	}

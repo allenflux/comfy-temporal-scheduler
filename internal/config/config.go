@@ -57,7 +57,8 @@ type DispatcherConfig struct {
 	DispatcherInterval  time.Duration
 }
 
-type MySQLConfig struct {
+type DBConfig struct {
+	Driver          string
 	DSN             string
 	MaxOpenConns    int
 	MaxIdleConns    int
@@ -81,7 +82,7 @@ type Config struct {
 	MQBridge   MQBridgeConfig
 	APIService APIServiceConfig
 	Dispatcher DispatcherConfig
-	MySQL      MySQLConfig
+	DB         DBConfig
 	InternalS3 InternalS3Config
 }
 
@@ -129,11 +130,12 @@ func Load() Config {
 			DispatcherBatchSize: atoi(getenv("DISPATCHER_BATCH_SIZE", "100"), 100),
 			DispatcherInterval:  duration(getenv("DISPATCHER_INTERVAL", "1s"), 1*time.Second),
 		},
-		MySQL: MySQLConfig{
-			DSN:             getenv("MYSQL_DSN", "root:123456@tcp(127.0.0.1:3306)/scheduler?parseTime=true&charset=utf8mb4&loc=Local"),
-			MaxOpenConns:    atoi(getenv("MYSQL_MAX_OPEN_CONNS", "100"), 100),
-			MaxIdleConns:    atoi(getenv("MYSQL_MAX_IDLE_CONNS", "20"), 20),
-			ConnMaxLifetime: duration(getenv("MYSQL_CONN_MAX_LIFETIME", "30m"), 30*time.Minute),
+		DB: DBConfig{
+			Driver:          getenv("DB_DRIVER", "mysql"),
+			DSN:             getenv("DSN", "root:123456@tcp(127.0.0.1:3306)/scheduler?parseTime=true&charset=utf8mb4&loc=Local"),
+			MaxOpenConns:    atoi(getenv("MAX_OPEN_CONNS", "100"), 100),
+			MaxIdleConns:    atoi(getenv("MAX_IDLE_CONNS", "20"), 20),
+			ConnMaxLifetime: duration(getenv("CONN_MAX_LIFETIME", "30m"), 30*time.Minute),
 		},
 		InternalS3: InternalS3Config{
 			Endpoint:         getenv("INTERNAL_S3_ENDPOINT", "http://116.50.46.150:9000/"),

@@ -18,13 +18,13 @@ type DispatchTask struct {
 	WorkflowType       string     `gorm:"column:workflow_type;type:varchar(64);not null;default:'';index:idx_workflow_type_status,priority:1;index:idx_workflow_type_retry,priority:1"`
 	Status             string     `gorm:"type:varchar(32);not null;index:idx_status_priority_created,priority:1;index:idx_status_retry,priority:1"`
 	Priority           int        `gorm:"not null;default:0;index:idx_status_priority_created,priority:2,sort:desc"`
-	Payload            string     `gorm:"type:longtext;not null"`
+	Payload            string     `gorm:"type:text;not null"`
 	AssignedNode       string     `gorm:"type:varchar(128);not null;default:'';index"`
 	WorkflowID         string     `gorm:"type:varchar(128);not null;default:'';index"`
 	RunID              string     `gorm:"type:varchar(128);not null;default:''"`
 	ScheduleAttempt    int        `gorm:"not null;default:0"`
 	MaxScheduleAttempt int        `gorm:"not null;default:20"`
-	LastError          string     `gorm:"type:varchar(1000);not null;default:''"`
+	LastError          string     `gorm:"type:text;not null;default:''"`
 	LastErrorCode      string     `gorm:"type:varchar(128);not null;default:''"`
 	NextRetryAt        *time.Time `gorm:"index:idx_status_retry,priority:2"`
 
@@ -46,7 +46,7 @@ type DispatchAttempt struct {
 	Status       string    `gorm:"type:varchar(32);not null"`
 	AssignedNode string    `gorm:"type:varchar(128);not null;default:''"`
 	ErrorCode    string    `gorm:"type:varchar(128);not null;default:''"`
-	ErrorMessage string    `gorm:"type:varchar(2000);not null;default:''"`
+	ErrorMessage string    `gorm:"type:text;not null;default:''"`
 	CreatedAt    time.Time `gorm:"index"`
 }
 

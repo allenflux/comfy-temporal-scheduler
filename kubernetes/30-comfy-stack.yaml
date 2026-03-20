@@ -19,7 +19,7 @@ metadata:
   namespace: comfy
 spec:
   serviceName: comfy-stack-headless
-  replicas: 2
+  replicas: 8
   selector:
     matchLabels:
       app: comfy-stack

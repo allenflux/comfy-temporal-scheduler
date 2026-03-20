@@ -54,7 +54,7 @@ spec:
               nvidia.com/gpu: "1"
 
         - name: node-agent
-          image: comfy-node-agent:latest
+          image: flxu/comfy-temporal-scheduler-node-agent:latest
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:

@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: scheduler-dispatcher
-          image: comfy-scheduler-dispatcher:latest
+          image: flxu/comfy-temporal-scheduler-scheduler-dispatcher:latest
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:

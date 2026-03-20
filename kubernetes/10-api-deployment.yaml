@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: scheduler-api
-          image: comfy-scheduler-api:latest
+          image: flxu/comfy-temporal-scheduler-scheduler-api:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080

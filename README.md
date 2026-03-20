@@ -2,6 +2,11 @@
 
 一个基于 **Temporal + Redis + ComfyUI + Loop Retry** 的分布式调度系统。
 部署在 temporal 平台 ，https://github.com/temporalio/helm-charts?tab=readme-ov-file 
+
+helm install temporal temporal   --repo https://go.temporal.io/helm-charts   --version '>=1.0.0-0'   -n temporal   -f mysql.values.yaml   --timeout 900s
+
+kubectl exec -it -n temporal temporal-admintools-775fdd59b7-tz2bz -- bash
+
 它的目标是把 AI 工作流任务稳定地分发到多个 ComfyUI 节点执行，并且支持：
 
 - API 接入任务

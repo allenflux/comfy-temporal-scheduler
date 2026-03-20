@@ -25,18 +25,19 @@ type SchedulerConfig struct {
 }
 
 type NodeAgentConfig struct {
-	NodeID          string
-	TaskQueue       string
-	ComfyBaseURL    string
-	Models          []string
-	CustomNodes     []string
-	GPUType         string
-	MaxConcurrency  int
-	TotalVRAMMB     int
-	VRAMSafetyRatio float64
-	HeartbeatEvery  time.Duration
-	PollInterval    time.Duration
-	HistoryTimeout  time.Duration
+	NodeID               string
+	TaskQueue            string
+	ComfyBaseURL         string
+	ComfyInternalBaseURL string
+	Models               []string
+	CustomNodes          []string
+	GPUType              string
+	MaxConcurrency       int
+	TotalVRAMMB          int
+	VRAMSafetyRatio      float64
+	HeartbeatEvery       time.Duration
+	PollInterval         time.Duration
+	HistoryTimeout       time.Duration
 }
 
 type MQBridgeConfig struct {
@@ -102,18 +103,19 @@ func Load() Config {
 			TaskQueue: getenv("SCHEDULER_TASK_QUEUE", "comfy.scheduler"),
 		},
 		NodeAgent: NodeAgentConfig{
-			NodeID:          getenv("NODE_ID", hostnameFallback()),
-			TaskQueue:       getenv("NODE_TASK_QUEUE", ""),
-			ComfyBaseURL:    strings.TrimRight(getenv("COMFY_BASE_URL", "http://127.0.0.1:8188"), "/"),
-			Models:          csvList(getenv("NODE_MODELS", "")),
-			CustomNodes:     csvList(getenv("NODE_CUSTOM_NODES", "")),
-			GPUType:         getenv("NODE_GPU_TYPE", "unknown"),
-			MaxConcurrency:  atoi(getenv("NODE_MAX_CONCURRENCY", "1"), 1),
-			TotalVRAMMB:     atoi(getenv("NODE_TOTAL_VRAM_MB", "24576"), 24576),
-			VRAMSafetyRatio: atof(getenv("NODE_VRAM_SAFETY_RATIO", "1.30"), 1.30),
-			HeartbeatEvery:  duration(getenv("NODE_HEARTBEAT_EVERY", "5s"), 5*time.Second),
-			PollInterval:    duration(getenv("COMFY_POLL_INTERVAL", "3s"), 3*time.Second),
-			HistoryTimeout:  duration(getenv("COMFY_HISTORY_TIMEOUT", "2h"), 2*time.Hour),
+			NodeID:               getenv("NODE_ID", hostnameFallback()),
+			TaskQueue:            getenv("NODE_TASK_QUEUE", ""),
+			ComfyBaseURL:         strings.TrimRight(getenv("COMFY_BASE_URL", "http://127.0.0.1:8188"), "/"),
+			ComfyInternalBaseURL: strings.TrimRight(getenv("COMFY_INTERNAL_BASE_URL", getenv("COMFY_BASE_URL", "http://127.0.0.1:8188")), "/"),
+			Models:               csvList(getenv("NODE_MODELS", "")),
+			CustomNodes:          csvList(getenv("NODE_CUSTOM_NODES", "")),
+			GPUType:              getenv("NODE_GPU_TYPE", "unknown"),
+			MaxConcurrency:       atoi(getenv("NODE_MAX_CONCURRENCY", "1"), 1),
+			TotalVRAMMB:          atoi(getenv("NODE_TOTAL_VRAM_MB", "24576"), 24576),
+			VRAMSafetyRatio:      atof(getenv("NODE_VRAM_SAFETY_RATIO", "1.30"), 1.30),
+			HeartbeatEvery:       duration(getenv("NODE_HEARTBEAT_EVERY", "5s"), 5*time.Second),
+			PollInterval:         duration(getenv("COMFY_POLL_INTERVAL", "3s"), 3*time.Second),
+			HistoryTimeout:       duration(getenv("COMFY_HISTORY_TIMEOUT", "2h"), 2*time.Hour),
 		},
 		MQBridge: MQBridgeConfig{
 			TaskQueue: getenv("MQ_BRIDGE_TASK_QUEUE", "mq.bridge"),

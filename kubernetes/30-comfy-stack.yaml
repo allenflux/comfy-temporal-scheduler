@@ -32,13 +32,15 @@ spec:
         gpu-node: "true"
       containers:
         - name: comfyui
-          image: your-comfyui-image:latest
+          image: tw-harbor.aiaipool.com/abab/comfyui-cuda12-8-trt@sha256:65521211407cfb3fb6dd82b8343358d6a3c3c9fb7d8cd35c11e03e8070a7ea06
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8188
           volumeMounts:
             - name: models
               mountPath: /opt/comfyui/models
+            - name: huggingface-cache
+              mountPath: /root/.cache/huggingface
             - name: output
               mountPath: /opt/comfyui/output
           resources:
@@ -66,6 +68,16 @@ spec:
                   fieldPath: metadata.name
             - name: COMFY_BASE_URL
               value: "http://127.0.0.1:8188"
+            - name: COMFY_POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: COMFY_POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: COMFY_INTERNAL_BASE_URL
+              value: "http://$(COMFY_POD_NAME).comfy-stack-headless.$(COMFY_POD_NAMESPACE).svc.cluster.local:8188"
           volumeMounts:
             - name: models
               mountPath: /opt/comfyui/models
@@ -81,7 +93,20 @@ spec:
 
       volumes:
         - name: models
-          persistentVolumeClaim:
-            claimName: comfy-models-pvc
-        - name: output
-          emptyDir: {}
+          hostPath:
+            path: /data01/comfyui_data/models
+            type: DirectoryOrCreate
+        - name: huggingface-cache
+          hostPath:
+            path: /data01/comfyui_data/huggingface_cache
+            type: DirectoryOrCreate
+
+  volumeClaimTemplates:
+    - metadata:
+        name: output
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 100Gi

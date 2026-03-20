@@ -8,7 +8,7 @@ data:
   TEMPORAL_NAMESPACE: "comfy-temporal-scheduler"
   SCHEDULER_TASK_QUEUE: "comfy.scheduler"
 
-  REDIS_ADDR: "redis.default.svc.cluster.local:6379"
+  REDIS_ADDR: "redis.comfy.svc.cluster.local:6379"
   REDIS_DB: "0"
   REDIS_PREFIX: "cts"
 

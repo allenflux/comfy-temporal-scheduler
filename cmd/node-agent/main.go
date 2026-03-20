@@ -29,7 +29,8 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
-	cc := comfy.NewClient(cfg.NodeAgent.ComfyBaseURL, cfg.NodeAgent.PollInterval, cfg.NodeAgent.HistoryTimeout)
+	//cc := comfy.NewClient(cfg.NodeAgent.ComfyBaseURL, cfg.NodeAgent.PollInterval, cfg.NodeAgent.HistoryTimeout)
+	cc := comfy.NewClient(cfg.NodeAgent.ComfyInternalBaseURL, cfg.NodeAgent.PollInterval, cfg.NodeAgent.HistoryTimeout)
 
 	go func() {
 		ticker := time.NewTicker(cfg.NodeAgent.HeartbeatEvery)

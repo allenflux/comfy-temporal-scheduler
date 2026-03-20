@@ -38,9 +38,9 @@ spec:
             - containerPort: 8188
           volumeMounts:
             - name: models
-              mountPath: /opt/comfyui/models
+              mountPath: /app/ComfyUI/models
             - name: huggingface-cache
-              mountPath: /root/.cache/huggingface
+              mountPath: /app/ComfyUI/huggingface_cache
             - name: output
               mountPath: /opt/comfyui/output
           resources:

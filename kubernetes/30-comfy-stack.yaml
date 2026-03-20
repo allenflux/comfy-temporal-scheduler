@@ -28,6 +28,8 @@ spec:
       labels:
         app: comfy-stack
     spec:
+      nodeSelector:
+        gpu-node: "true"
       containers:
         - name: comfyui
           image: your-comfyui-image:latest

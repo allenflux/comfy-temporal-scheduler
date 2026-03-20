@@ -12,7 +12,8 @@ NODE_AGENT_IMAGE := $(IMAGE_REPO)-node-agent:$(IMAGE_TAG)
 	docker-push docker-push-scheduler-api docker-push-scheduler-worker docker-push-scheduler-dispatcher docker-push-node-agent \
 	docker-pull docker-pull-scheduler-api docker-pull-scheduler-worker docker-pull-scheduler-dispatcher docker-pull-node-agent \
 	k8s-apply k8s-delete k8s-restart-api k8s-restart-worker k8s-restart-dispatcher k8s-restart-comfy \
-	k8s-logs-api k8s-logs-worker k8s-logs-dispatcher k8s-logs-node-agent k8s-logs-comfyui
+	k8s-logs-api k8s-logs-worker k8s-logs-dispatcher k8s-logs-node-agent k8s-logs-comfyui \
+	k8s-storage-install k8s-storage-default k8s-storage-status
 
 proto: proto-callback
 
@@ -128,3 +129,15 @@ k8s-logs-node-agent:
 
 k8s-logs-comfyui:
 	kubectl logs -f statefulset/comfy-stack -c comfyui -n comfy
+
+k8s-storage-install:
+	kubectl apply -f https://raw.githubusercontent.com/rancher/local-path-provisioner/master/deploy/local-path-storage.yaml
+
+k8s-storage-default:
+	kubectl patch storageclass local-path \
+		-p '{"metadata": {"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}'
+
+k8s-storage-status:
+	kubectl get pods -n local-path-storage
+	kubectl get storageclass
+	kubectl get pvc -n comfy

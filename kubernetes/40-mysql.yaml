@@ -6,6 +6,25 @@ metadata:
 type: Opaque
 stringData:
   MYSQL_ROOT_PASSWORD: password
+  MYSQL_APP_USER: temporal_user
+  MYSQL_APP_PASSWORD: temporal_password
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mysql-initdb
+  namespace: comfy
+data:
+  init.sql: |
+    CREATE DATABASE IF NOT EXISTS scheduler CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    CREATE DATABASE IF NOT EXISTS temporal CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    CREATE DATABASE IF NOT EXISTS temporal_visibility CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+    CREATE USER IF NOT EXISTS 'temporal_user'@'%' IDENTIFIED BY 'temporal_password';
+    GRANT ALL PRIVILEGES ON scheduler.* TO 'temporal_user'@'%';
+    GRANT ALL PRIVILEGES ON temporal.* TO 'temporal_user'@'%';
+    GRANT ALL PRIVILEGES ON temporal_visibility.* TO 'temporal_user'@'%';
+    FLUSH PRIVILEGES;
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -51,6 +70,8 @@ spec:
           volumeMounts:
             - name: mysql-data
               mountPath: /var/lib/mysql
+            - name: mysql-initdb
+              mountPath: /docker-entrypoint-initdb.d
           resources:
             requests:
               cpu: "250m"
@@ -62,6 +83,9 @@ spec:
         - name: mysql-data
           persistentVolumeClaim:
             claimName: mysql-pvc
+        - name: mysql-initdb
+          configMap:
+            name: mysql-initdb
 ---
 apiVersion: v1
 kind: Service

@@ -78,6 +78,12 @@ spec:
                   fieldPath: metadata.namespace
             - name: COMFY_INTERNAL_BASE_URL
               value: "http://$(COMFY_POD_NAME).comfy-stack-headless.$(COMFY_POD_NAMESPACE).svc.cluster.local:8188"
+            - name: NODE_MODELS
+              value: "all"
+            - name: NODE_CUSTOM_NODES
+              value: "all"
+            - name: NODE_GPU_TYPE
+              value: "RTX5090"
           volumeMounts:
             - name: models
               mountPath: /opt/comfyui/models

@@ -24,7 +24,7 @@ type DispatchTask struct {
 	RunID              string     `gorm:"type:varchar(128);not null;default:''"`
 	ScheduleAttempt    int        `gorm:"not null;default:0"`
 	MaxScheduleAttempt int        `gorm:"not null;default:20"`
-	LastError          string     `gorm:"type:text;not null;default:''"`
+	LastError          string     `gorm:"type:varchar(2000);not null;default:''"`
 	LastErrorCode      string     `gorm:"type:varchar(128);not null;default:''"`
 	NextRetryAt        *time.Time `gorm:"index:idx_status_retry,priority:2"`
 
@@ -46,7 +46,7 @@ type DispatchAttempt struct {
 	Status       string    `gorm:"type:varchar(32);not null"`
 	AssignedNode string    `gorm:"type:varchar(128);not null;default:''"`
 	ErrorCode    string    `gorm:"type:varchar(128);not null;default:''"`
-	ErrorMessage string    `gorm:"type:text;not null;default:''"`
+	ErrorMessage string    `gorm:"type:varchar(2000);not null;default:''"`
 	CreatedAt    time.Time `gorm:"index"`
 }
 

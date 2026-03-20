@@ -55,7 +55,7 @@ spec:
 
         - name: node-agent
           image: flxu/comfy-temporal-scheduler-node-agent:latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           envFrom:
             - configMapRef:
                 name: comfy-common-config

@@ -16,7 +16,7 @@ spec:
       containers:
         - name: scheduler-worker
           image: flxu/comfy-temporal-scheduler-scheduler-worker:latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           envFrom:
             - configMapRef:
                 name: comfy-common-config

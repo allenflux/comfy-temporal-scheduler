@@ -127,6 +127,8 @@ func (a *SchedulerActivities) PersistResultActivity(ctx context.Context, taskID 
 
 func (a *SchedulerActivities) ClassifyErrorActivity(ctx context.Context, errText string) (string, error) {
 	e := strings.ToLower(errText)
+	logger := activity.GetLogger(ctx)
+	logger.Debug("classify error result", "errText", errText)
 	switch {
 	case strings.Contains(e, "out of memory"), strings.Contains(e, "oom"), strings.Contains(e, "cuda out of memory"):
 		return "oom", nil

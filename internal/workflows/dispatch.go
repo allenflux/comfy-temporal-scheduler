@@ -78,6 +78,7 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 		var class string
 		_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).ClassifyErrorActivity, runErr.Error()).Get(ctx, &class)
 		_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkNodeFailureActivity, node.NodeID, class).Get(ctx, nil)
+		_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkTaskFailedActivity, estimated.TaskID, "RunPromptOnNodeActivityErr", runErr.Error()).Get(ctx, nil)
 
 		if class == "bad_workflow" {
 			return types.PromptResult{}, temporal.NewNonRetryableApplicationError(fmt.Sprintf("task failed permanently on node %s: %v", node.NodeID, runErr), "BAD_WORKFLOW", nil)

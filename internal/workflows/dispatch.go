@@ -25,12 +25,22 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 	}
 	ctx = workflow.WithActivityOptions(ctx, baseAO)
 
+	markFinalFailure := func(taskID, code, message string) {
+		if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkTaskFailedActivity, taskID, code, message).Get(ctx, nil); err != nil {
+			logger.Error("mark task failed error", "task_id", taskID, "code", code, "err", err)
+		}
+	}
+
 	if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).ValidateTaskActivity, task).Get(ctx, nil); err != nil {
+		logger.Error("validate task failed", "task_id", task.TaskID, "err", err)
+		markFinalFailure(task.TaskID, "VALIDATE_TASK_ERR", err.Error())
 		return types.PromptResult{}, err
 	}
 
 	var estimated types.ComfyTask
 	if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).EstimateResourcesActivity, task).Get(ctx, &estimated); err != nil {
+		logger.Error("estimate resources failed", "task_id", task.TaskID, "err", err)
+		markFinalFailure(task.TaskID, "ESTIMATE_RESOURCES_ERR", err.Error())
 		return types.PromptResult{}, err
 	}
 
@@ -40,16 +50,24 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 		maxAttempts = 3
 	}
 
+	var lastErr error
+	lastErrCode := "NO_NODE_LEFT"
+
 	for i := 0; i < maxAttempts; i++ {
 		var node types.NodeInfo
-		if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).PickNodeActivity, estimated, tried).Get(ctx, &node); err != nil {
-			// pick node error
-			_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkTaskFailedActivity, estimated.TaskID, "PickNodeActivityErr", err.Error()).Get(ctx, nil)
-			return types.PromptResult{}, err
+		pickErr := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).PickNodeActivity, estimated, tried).Get(ctx, &node)
+		if pickErr != nil {
+			lastErr = pickErr
+			lastErrCode = "PICK_NODE_ERR"
+			logger.Error("pick node failed", "task_id", estimated.TaskID, "attempt", i+1, "max_attempts", maxAttempts, "err", pickErr)
+			continue
 		}
 
-		logger.Info("dispatching task", "task_id", estimated.TaskID, "node_id", node.NodeID, "queue", node.TaskQueue)
-		_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkTaskRunningActivity, estimated.TaskID, node.NodeID).Get(ctx, nil)
+		logger.Info("dispatching task", "task_id", estimated.TaskID, "node_id", node.NodeID, "queue", node.TaskQueue, "attempt", i+1, "max_attempts", maxAttempts)
+		if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkTaskRunningActivity, estimated.TaskID, node.NodeID).Get(ctx, nil); err != nil {
+			logger.Error("mark task running failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "err", err)
+		}
+
 		nodeAO := workflow.ActivityOptions{
 			TaskQueue:              node.TaskQueue,
 			ScheduleToCloseTimeout: time.Duration(max(estimated.EstimatedSeconds, 300)+600) * time.Second,
@@ -62,30 +80,54 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 		var result types.PromptResult
 		runErr := workflow.ExecuteActivity(nodeCtx, (*activities.NodeActivities).RunPromptOnNodeActivity, estimated, node).Get(nodeCtx, &result)
 		if runErr == nil {
-			_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkNodeSuccessActivity, node.NodeID).Get(ctx, nil)
-			_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).PersistResultActivity, estimated.TaskID, result).Get(ctx, nil)
+			if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkNodeSuccessActivity, node.NodeID).Get(ctx, nil); err != nil {
+				logger.Error("mark node success failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "err", err)
+			}
+			if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).PersistResultActivity, estimated.TaskID, result).Get(ctx, nil); err != nil {
+				logger.Error("persist result failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "err", err)
+			}
 			if estimated.CallbackURL != "" {
-				callBackErr := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).CallbackActivity, estimated.TaskID, result, estimated.CallbackURL).Get(ctx, nil)
-				if callBackErr != nil {
-					logger.Error("call Back Error " + callBackErr.Error())
+				if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).CallbackActivity, estimated.TaskID, result, estimated.CallbackURL).Get(ctx, nil); err != nil {
+					logger.Error("callback failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "callback_url", estimated.CallbackURL, "err", err)
 				}
 			}
-			_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkTaskSuccessActivity, estimated.TaskID, node.NodeID).Get(ctx, nil)
+			if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkTaskSuccessActivity, estimated.TaskID, node.NodeID).Get(ctx, nil); err != nil {
+				logger.Error("mark task success failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "err", err)
+			}
 			return result, nil
 		}
 
 		tried[node.NodeID] = true
+		lastErr = runErr
+		lastErrCode = "RUN_PROMPT_ERR"
+
 		var class string
-		_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).ClassifyErrorActivity, runErr.Error()).Get(ctx, &class)
-		_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkNodeFailureActivity, node.NodeID, class).Get(ctx, nil)
-		_ = workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkTaskFailedActivity, estimated.TaskID, "RunPromptOnNodeActivityErr", runErr.Error()).Get(ctx, nil)
+		if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).ClassifyErrorActivity, runErr.Error()).Get(ctx, &class); err != nil {
+			logger.Error("classify error failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "err", err)
+			class = "unknown"
+		}
+		if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkNodeFailureActivity, node.NodeID, class).Get(ctx, nil); err != nil {
+			logger.Error("mark node failure failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "class", class, "err", err)
+		}
+
+		logger.Error("run prompt on node failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "class", class, "attempt", i+1, "max_attempts", maxAttempts, "err", runErr)
 
 		if class == "bad_workflow" {
-			return types.PromptResult{}, temporal.NewNonRetryableApplicationError(fmt.Sprintf("task failed permanently on node %s: %v", node.NodeID, runErr), "BAD_WORKFLOW", nil)
+			markFinalFailure(estimated.TaskID, "BAD_WORKFLOW", runErr.Error())
+			return types.PromptResult{}, temporal.NewNonRetryableApplicationError(
+				fmt.Sprintf("task failed permanently on node %s: %v", node.NodeID, runErr),
+				"BAD_WORKFLOW",
+				nil,
+			)
 		}
 	}
 
-	return types.PromptResult{}, temporal.NewNonRetryableApplicationError("no usable node left after retries", "NO_NODE_LEFT", nil)
+	finalMessage := "no usable node left after retries"
+	if lastErr != nil {
+		finalMessage = lastErr.Error()
+	}
+	markFinalFailure(estimated.TaskID, lastErrCode, finalMessage)
+	return types.PromptResult{}, temporal.NewNonRetryableApplicationError(finalMessage, lastErrCode, nil)
 }
 
 func max(a, b int) int {

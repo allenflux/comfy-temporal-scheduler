@@ -32,7 +32,7 @@ spec:
         gpu-node: "true"
       containers:
         - name: comfyui
-          image: tw-harbor.aiaipool.com/abab/comfyui-cuda12-8-trt@sha256:65521211407cfb3fb6dd82b8343358d6a3c3c9fb7d8cd35c11e03e8070a7ea06
+          image: tw-harbor.aiaipool.com/abab/comfyui-cuda12-8-trt@sha256:daacdbe437f90eaa18d042ce07f8ca9439d6b8ac5fea4b2623f63c8a55d8e065
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8188

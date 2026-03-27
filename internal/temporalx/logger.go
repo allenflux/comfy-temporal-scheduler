@@ -3,6 +3,7 @@ package temporalx
 import (
 	"fmt"
 	"log"
+	"strconv"
 	"strings"
 
 	tlog "go.temporal.io/sdk/log"
@@ -34,21 +35,42 @@ func kvString(keyvals ...interface{}) string {
 	}
 
 	var b strings.Builder
+
 	for i := 0; i < len(keyvals); i += 2 {
-		if b.Len() > 0 {
-			b.WriteString(" ")
+		if i > 0 {
+			b.WriteByte(' ')
 		}
 
-		key := fmt.Sprint(keyvals[i])
-		b.WriteString(key)
-		b.WriteString("=")
+		key := fmt.Sprintf("%v", keyvals[i])
 
+		var val interface{} = "<missing>"
 		if i+1 < len(keyvals) {
-			b.WriteString(fmt.Sprint(keyvals[i+1]))
-		} else {
-			b.WriteString("<missing>")
+			val = keyvals[i+1]
 		}
+
+		b.WriteString(key)
+		b.WriteByte('=')
+		b.WriteString(formatLogValue(val))
 	}
 
 	return b.String()
+}
+
+func formatLogValue(v interface{}) string {
+	if v == nil {
+		return "<nil>"
+	}
+
+	switch x := v.(type) {
+	case error:
+		// 真正的 error，优先打 Error()
+		return strconv.Quote(x.Error())
+	case fmt.Stringer:
+		return strconv.Quote(x.String())
+	case string:
+		return strconv.Quote(x)
+	default:
+		// 结构体、map、slice、指针等，尽量打全一点
+		return fmt.Sprintf("%+v", x)
+	}
 }

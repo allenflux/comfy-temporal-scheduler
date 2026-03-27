@@ -24,9 +24,23 @@ func KeepNodeLeaseWorkflow(ctx workflow.Context, nodeID, taskID string, ttl time
 
 	stopCh := workflow.GetSignalChannel(ctx, common_consts.LeaseKeeperSignalStop)
 	stopped := false
+	stopReason := ""
+	renewFailedCount := 0
 
 	for !stopped {
 		selector := workflow.NewSelector(ctx)
+
+		selector.AddReceive(ctx.Done(), func(c workflow.ReceiveChannel, more bool) {
+			var cancelErr error
+			c.Receive(ctx, &cancelErr)
+			logger.Info("keep node lease workflow context canceled",
+				"node_id", nodeID,
+				"task_id", taskID,
+				"err", cancelErr,
+			)
+			stopReason = "context_canceled"
+			stopped = true
+		})
 
 		selector.AddReceive(stopCh, func(c workflow.ReceiveChannel, more bool) {
 			var reason string
@@ -36,6 +50,7 @@ func KeepNodeLeaseWorkflow(ctx workflow.Context, nodeID, taskID string, ttl time
 				"task_id", taskID,
 				"reason", reason,
 			)
+			stopReason = "stop_signal"
 			stopped = true
 		})
 
@@ -50,16 +65,28 @@ func KeepNodeLeaseWorkflow(ctx workflow.Context, nodeID, taskID string, ttl time
 				ttl,
 			).Get(ctx, &renewed)
 			if err != nil {
+				renewFailedCount++
 				logger.Error("renew node lease activity failed",
 					"node_id", nodeID,
 					"task_id", taskID,
 					"ttl", ttl,
 					"renew_every", renewEvery,
+					"renew_failed_count", renewFailedCount,
 					"err", err,
 				)
+				if renewFailedCount >= 3 {
+					logger.Error("keep node lease workflow stopped after renew failures",
+						"node_id", nodeID,
+						"task_id", taskID,
+						"renew_failed_count", renewFailedCount,
+					)
+					stopReason = "renew_failed"
+					stopped = true
+				}
 				return
 			}
 
+			renewFailedCount = 0
 			if renewed {
 				logger.Info("node lease renewed",
 					"node_id", nodeID,
@@ -68,12 +95,14 @@ func KeepNodeLeaseWorkflow(ctx workflow.Context, nodeID, taskID string, ttl time
 					"renew_every", renewEvery,
 				)
 			} else {
-				logger.Info("node lease not renewed",
+				logger.Info("node lease not renewed, stopping lease keeper",
 					"node_id", nodeID,
 					"task_id", taskID,
 					"ttl", ttl,
 					"renew_every", renewEvery,
 				)
+				stopReason = "lease_not_renewed"
+				stopped = true
 			}
 		})
 
@@ -83,6 +112,7 @@ func KeepNodeLeaseWorkflow(ctx workflow.Context, nodeID, taskID string, ttl time
 	logger.Info("keep node lease workflow stopped",
 		"node_id", nodeID,
 		"task_id", taskID,
+		"reason", stopReason,
 	)
 	return nil
 }

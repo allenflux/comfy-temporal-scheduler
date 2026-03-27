@@ -46,6 +46,10 @@ type NodeInfo struct {
 	VRAMSafetyRatio    float64   `json:"vram_safety_ratio,omitempty"`
 	AverageLatencyMs   int64     `json:"average_latency_ms,omitempty"`
 	QueueDepthEstimate int       `json:"queue_depth_estimate,omitempty"`
+	ComfyHealthy       bool      `json:"comfy_healthy,omitempty"`
+	ComfyEpoch         int64     `json:"comfy_epoch,omitempty"`
+	ComfyLastOKAt      time.Time `json:"comfy_last_ok_at,omitempty"`
+	ComfyLastError     string    `json:"comfy_last_error,omitempty"`
 }
 
 type PromptSubmission struct {

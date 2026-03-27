@@ -19,6 +19,62 @@ import (
 	"go.temporal.io/sdk/worker"
 )
 
+type localComfyState struct {
+	healthy     bool
+	epoch       int64
+	lastOKAt    time.Time
+	lastErr     string
+	lastFailAt  time.Time
+	initialized bool
+}
+
+func (s *localComfyState) markSuccess() {
+	now := time.Now()
+	if !s.initialized {
+		s.initialized = true
+		s.healthy = true
+		s.epoch = 1
+		s.lastOKAt = now
+		s.lastErr = ""
+		return
+	}
+
+	// 从失败恢复到成功，视为 Comfy 进入了新一代
+	if !s.healthy {
+		s.epoch++
+	}
+	s.healthy = true
+	s.lastOKAt = now
+	s.lastErr = ""
+}
+
+func (s *localComfyState) markFailure(err error) {
+	now := time.Now()
+	if !s.initialized {
+		s.initialized = true
+		s.healthy = false
+		s.epoch = 1
+	} else {
+		s.healthy = false
+	}
+	s.lastFailAt = now
+	if err != nil {
+		s.lastErr = err.Error()
+	}
+}
+
+func (s *localComfyState) CurrentEpoch() int64 {
+	return s.epoch
+}
+
+func (s *localComfyState) IsHealthy() bool {
+	return s.healthy
+}
+
+func (s *localComfyState) LastError() string {
+	return s.lastErr
+}
+
 func main() {
 
 	cfg := config.Load()
@@ -31,8 +87,8 @@ func main() {
 	//logger := activity.GetLogger(ctx)
 	defer stop()
 
-	//cc := comfy.NewClient(cfg.NodeAgent.ComfyBaseURL, cfg.NodeAgent.PollInterval, cfg.NodeAgent.HistoryTimeout)
 	cc := comfy.NewClient(cfg.NodeAgent.ComfyInternalBaseURL, cfg.NodeAgent.PollInterval, cfg.NodeAgent.HistoryTimeout)
+	state := &localComfyState{}
 
 	go func() {
 		ticker := time.NewTicker(cfg.NodeAgent.HeartbeatEvery)
@@ -46,7 +102,6 @@ func main() {
 					NodeID:          cfg.NodeAgent.NodeID,
 					TaskQueue:       taskQueue,
 					BaseURL:         cfg.NodeAgent.ComfyBaseURL,
-					Healthy:         true,
 					Models:          cfg.NodeAgent.Models,
 					CustomNodes:     cfg.NodeAgent.CustomNodes,
 					MaxConcurrency:  cfg.NodeAgent.MaxConcurrency,
@@ -54,16 +109,29 @@ func main() {
 					VRAMSafetyRatio: cfg.NodeAgent.VRAMSafetyRatio,
 					LastHeartbeatAt: time.Now(),
 				}
-				// 通过comfy获取gpu状态信息
+
 				gpu, err := cc.ReadFirstGPU(ctx)
 				if err == nil {
+					state.markSuccess()
+
+					node.Healthy = true
+					node.ComfyHealthy = true
 					node.TotalVRAMMB = gpu.TotalVRAMMB
 					node.UsedVRAMMB = gpu.UsedVRAMMB
 					node.FreeVRAMMB = gpu.FreeVRAMMB
 				} else {
+					state.markFailure(err)
+
+					node.Healthy = false
+					node.ComfyHealthy = false
 					node.TotalVRAMMB = cfg.NodeAgent.TotalVRAMMB
-					node.FreeVRAMMB = cfg.NodeAgent.TotalVRAMMB
+					node.UsedVRAMMB = 0
+					node.FreeVRAMMB = 0
 				}
+
+				node.ComfyEpoch = state.epoch
+				node.ComfyLastOKAt = state.lastOKAt
+				node.ComfyLastError = state.lastErr
 
 				node.WarmModels, err = reg.GetNodeWarmModels(ctx, node.NodeID)
 				log.Printf("Info getting node warm models: %v", node.WarmModels)
@@ -85,8 +153,10 @@ func main() {
 	}
 	defer c.Close()
 
-	//cc := comfy.NewClient(cfg.NodeAgent.ComfyBaseURL, cfg.NodeAgent.PollInterval, cfg.NodeAgent.HistoryTimeout)
-	na := &activities.NodeActivities{Client: cc}
+	na := &activities.NodeActivities{
+		Client:      cc,
+		StateReader: state,
+	}
 	w := worker.New(c, taskQueue, worker.Options{})
 	w.RegisterActivity(na)
 

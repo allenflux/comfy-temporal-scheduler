@@ -134,10 +134,17 @@ func (a *SchedulerActivities) PickNodeActivity(ctx context.Context, task types.C
 }
 
 func (a *SchedulerActivities) MarkNodeFailureActivity(ctx context.Context, nodeID string, classification string) error {
-	cooldown := 2 * time.Minute
-	if classification == "oom" {
-		cooldown = 10 * time.Minute
+	cooldown := 3 * time.Minute
+
+	switch classification {
+	case "oom":
+		cooldown = 15 * time.Minute
+	case "node_down", "node_heartbeat_timeout", "node_run_timeout":
+		cooldown = 5 * time.Minute
+	case "bad_workflow":
+		cooldown = 0
 	}
+
 	return a.Registry.MarkNodeFailure(ctx, nodeID, classification, cooldown)
 }
 
@@ -147,24 +154,6 @@ func (a *SchedulerActivities) MarkNodeSuccessActivity(ctx context.Context, nodeI
 
 func (a *SchedulerActivities) PersistResultActivity(ctx context.Context, taskID string, result types.PromptResult) error {
 	return a.Registry.SaveResult(ctx, taskID, result, 24*time.Hour)
-}
-
-func (a *SchedulerActivities) ClassifyErrorActivity(ctx context.Context, errText string) (string, error) {
-	e := strings.ToLower(errText)
-	logger := activity.GetLogger(ctx)
-	logger.Debug("classify error result", "errText", errText)
-	switch {
-	case strings.Contains(e, "out of memory"), strings.Contains(e, "oom"), strings.Contains(e, "cuda out of memory"):
-		return "oom", nil
-	case strings.Contains(e, "connection refused"), strings.Contains(e, "dial tcp"), strings.Contains(e, "no route to host"):
-		return "node_down", nil
-	case strings.Contains(e, "context deadline exceeded"), strings.Contains(e, "timeout"):
-		return "timeout", nil
-	case strings.Contains(e, "missing"), strings.Contains(e, "not found"):
-		return "bad_workflow", nil
-	default:
-		return "generic", nil
-	}
 }
 
 func (a *SchedulerActivities) MarkTaskRunningActivity(
@@ -353,4 +342,44 @@ func (a *SchedulerActivities) RenewNodeLeaseActivity(
 	ttl time.Duration,
 ) (bool, error) {
 	return a.Registry.RenewNodeLease(ctx, nodeID, taskID, ttl)
+}
+
+func (a *SchedulerActivities) ClassifyErrorActivity(ctx context.Context, errText string) (string, error) {
+	e := strings.ToLower(errText)
+	logger := activity.GetLogger(ctx)
+	logger.Debug("classify error result", "errText", errText)
+
+	switch {
+	case strings.Contains(e, "out of memory"),
+		strings.Contains(e, "oom"),
+		strings.Contains(e, "cuda out of memory"),
+		strings.Contains(e, "allocation on device"):
+		return "oom", nil
+
+	case strings.Contains(e, "cannot write to closing transport"),
+		strings.Contains(e, "connection reset by peer"),
+		strings.Contains(e, "broken pipe"),
+		strings.Contains(e, "eof"),
+		strings.Contains(e, "connection refused"),
+		strings.Contains(e, "dial tcp"),
+		strings.Contains(e, "no route to host"),
+		strings.Contains(e, "comfy epoch changed"),
+		strings.Contains(e, "comfy unhealthy"):
+		return "node_down", nil
+
+	case strings.Contains(e, "context deadline exceeded"),
+		strings.Contains(e, "timeout"):
+		return "timeout", nil
+
+	case strings.Contains(e, "required input is missing"),
+		strings.Contains(e, "prompt outputs failed validation"),
+		strings.Contains(e, "broadcast shape"),
+		strings.Contains(e, "value not in list"),
+		strings.Contains(e, "missing"),
+		strings.Contains(e, "not found"):
+		return "bad_workflow", nil
+
+	default:
+		return "generic", nil
+	}
 }

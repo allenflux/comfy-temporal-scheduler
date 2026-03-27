@@ -33,6 +33,10 @@ func PickBest(ctx context.Context, task types.ComfyTask, nodes []types.NodeInfo,
 				"node_id", n.NodeID,
 				"task_id", task.TaskID,
 				"healthy", n.Healthy,
+				"comfy_healthy", n.ComfyHealthy,
+				"comfy_epoch", n.ComfyEpoch,
+				"comfy_last_ok_at", n.ComfyLastOKAt,
+				"comfy_last_error", n.ComfyLastError,
 			)
 			continue
 		}

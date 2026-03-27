@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"strings"
 	"time"
 
 	"comfy-temporal-scheduler/internal/config"
@@ -41,9 +42,22 @@ func (s *SchedulerService) DispatchBatch(ctx context.Context, limit int) error {
 		return err
 	}
 
-	log.Printf("dispatch batch workflow_type=%s size=%d", workflowType, len(tasks))
+	effectiveLimit := s.dispatchBurstLimit(workflowType, limit)
+	if effectiveLimit > 0 && len(tasks) > effectiveLimit {
+		tasks = tasks[:effectiveLimit]
+	}
+	pace := s.dispatchPace(workflowType)
 
-	for _, rec := range tasks {
+	log.Printf("dispatch batch workflow_type=%s fetched=%d effective=%d pace=%s", workflowType, len(tasks), effectiveLimit, pace)
+
+	for i, rec := range tasks {
+		if i > 0 && pace > 0 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(pace):
+			}
+		}
 		_ = s.dispatchOne(ctx, rec)
 	}
 
@@ -68,6 +82,43 @@ func (s *SchedulerService) dispatchOne(ctx context.Context, rec model.DispatchTa
 	}
 
 	return s.repo.MarkScheduled(ctx, rec.TaskID, workflowID, runID, "")
+}
+
+func (s *SchedulerService) dispatchBurstLimit(workflowType string, requested int) int {
+	if requested <= 0 {
+		return requested
+	}
+
+	wt := strings.ToLower(workflowType)
+	switch {
+	case strings.Contains(wt, "video"), strings.Contains(wt, "wan"), strings.Contains(wt, "heavy"), strings.Contains(wt, "upscale"):
+		if requested > 1 {
+			return 1
+		}
+		return requested
+	case strings.Contains(wt, "img2img"), strings.Contains(wt, "inpaint"), strings.Contains(wt, "flux"):
+		if requested > 2 {
+			return 2
+		}
+		return requested
+	default:
+		if requested > 3 {
+			return 3
+		}
+		return requested
+	}
+}
+
+func (s *SchedulerService) dispatchPace(workflowType string) time.Duration {
+	wt := strings.ToLower(workflowType)
+	switch {
+	case strings.Contains(wt, "video"), strings.Contains(wt, "wan"), strings.Contains(wt, "heavy"), strings.Contains(wt, "upscale"):
+		return 5 * time.Second
+	case strings.Contains(wt, "img2img"), strings.Contains(wt, "inpaint"), strings.Contains(wt, "flux"):
+		return 2 * time.Second
+	default:
+		return 1 * time.Second
+	}
 }
 
 func backoffDuration(attempt int) time.Duration {

@@ -66,6 +66,7 @@ func main() {
 				}
 
 				node.WarmModels, err = reg.GetNodeWarmModels(ctx, node.NodeID)
+				log.Printf("Info getting node warm models: %v", err)
 				if err != nil {
 					log.Printf("Error getting node warm models: %v", err)
 					node.WarmModels = nil

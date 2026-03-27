@@ -21,16 +21,16 @@ type SchedulerService struct {
 }
 
 type dispatchPolicy struct {
-	BurstLimit int
-	Pace       time.Duration
-	Reason     string
+	IntraPace      time.Duration
+	InterShapePace time.Duration
+	Reason         string
 }
 
 var defaultDispatchPolicy = dispatchPolicy{
-	// workflow_type 目前没有统一命名规范，默认先走保守策略。
-	BurstLimit: 1,
-	Pace:       3 * time.Second,
-	Reason:     "default_conservative",
+	// 默认不丢任务、不截断任务，只通过顺序和节奏降低混跑 OOM 风险。
+	IntraPace:      1200 * time.Millisecond,
+	InterShapePace: 4 * time.Second,
+	Reason:         "default_conservative",
 }
 
 func NewSchedulerService(r *repo.TaskRepo, tc *temporalx.Client, cfg config.Config) *SchedulerService {
@@ -55,24 +55,30 @@ func (s *SchedulerService) DispatchBatch(ctx context.Context, limit int) error {
 		return err
 	}
 
-	policy := s.dispatchPolicyFromTasks(tasks, limit)
-	effectiveLimit := policy.BurstLimit
-	if effectiveLimit > 0 && len(tasks) > effectiveLimit {
-		tasks = tasks[:effectiveLimit]
-	}
-	pace := policy.Pace
+	plan, policy := s.buildDispatchPlan(tasks, limit)
 
-	log.Printf("dispatch batch workflow_type=%s fetched=%d effective=%d pace=%s policy_reason=%s", workflowType, len(tasks), effectiveLimit, pace, policy.Reason)
+	log.Printf("dispatch batch workflow_type=%s fetched=%d planned=%d intra_pace=%s inter_shape_pace=%s policy_reason=%s", workflowType, len(tasks), len(plan), policy.IntraPace, policy.InterShapePace, policy.Reason)
 
-	for i, rec := range tasks {
-		if i > 0 && pace > 0 {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(pace):
+	var lastShape string
+	for i, item := range plan {
+		if i > 0 {
+			pace := policy.IntraPace
+			if item.ShapeKey != lastShape {
+				pace = policy.InterShapePace
+			}
+			if pace > 0 {
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-time.After(pace):
+				}
 			}
 		}
-		_ = s.dispatchOne(ctx, rec)
+
+		if err := s.dispatchOne(ctx, item.Rec); err != nil {
+			log.Printf("dispatch one failed task_id=%s workflow_type=%s shape=%s err=%v", item.Rec.TaskID, workflowType, item.ShapeKey, err)
+		}
+		lastShape = item.ShapeKey
 	}
 
 	return nil
@@ -99,24 +105,14 @@ func (s *SchedulerService) dispatchOne(ctx context.Context, rec model.DispatchTa
 }
 
 func (s *SchedulerService) dispatchPolicyFromTasks(tasks []model.DispatchTask, requested int) dispatchPolicy {
-	if requested <= 0 {
-		return defaultDispatchPolicy
-	}
-	if len(tasks) == 0 {
+	if requested <= 0 || len(tasks) == 0 {
 		return defaultDispatchPolicy
 	}
 
-	type modelShape struct {
-		strongKey string
-		weakCount int
-	}
-
-	strongRefs := map[string]struct{}{}
-	weakRefs := map[string]struct{}{}
 	strongShapeCount := map[string]int{}
 	parsedTaskCount := 0
-	emptyStrongCount := 0
 	maxWeakCountPerTask := 0
+	mixedEmptyStrong := false
 
 	for _, rec := range tasks {
 		var task types.ComfyTask
@@ -126,89 +122,59 @@ func (s *SchedulerService) dispatchPolicyFromTasks(tasks []model.DispatchTask, r
 		parsedTaskCount++
 
 		req := selector.ExtractWorkflowModelRequirements(task.WorkflowJSON)
-		localStrong := dedupNonEmptyStrings(req.StrongRefs)
-		localWeak := dedupNonEmptyStrings(req.WeakRefs)
+		localStrong := sortedDedupNonEmptyStrings(req.StrongRefs)
+		localWeak := sortedDedupNonEmptyStrings(req.WeakRefs)
 		if len(localWeak) > maxWeakCountPerTask {
 			maxWeakCountPerTask = len(localWeak)
 		}
 
-		for _, m := range localStrong {
-			strongRefs[m] = struct{}{}
+		shapeKey := joinWithPipe(localStrong)
+		if shapeKey == "" {
+			mixedEmptyStrong = true
 		}
-		for _, m := range localWeak {
-			weakRefs[m] = struct{}{}
-		}
-
-		if len(localStrong) == 0 {
-			emptyStrongCount++
-			strongShapeCount[""]++
-			continue
-		}
-		strongShapeCount[joinWithPipe(localStrong)]++
+		strongShapeCount[shapeKey]++
 	}
 
-	policy := defaultDispatchPolicy
-	policy.BurstLimit = minInt(requested, 1)
-
 	if parsedTaskCount == 0 {
+		policy := defaultDispatchPolicy
 		policy.Reason = "no_parsed_tasks"
 		return policy
 	}
 
-	strongCount := len(strongRefs)
-	weakCount := len(weakRefs)
-	uniqueStrongShapes := len(strongShapeCount)
-	maxSameShapeCount := 0
+	policy := defaultDispatchPolicy
+	uniqueShapes := len(strongShapeCount)
+	sameShapeCount := 0
 	for _, c := range strongShapeCount {
-		if c > maxSameShapeCount {
-			maxSameShapeCount = c
+		if c > sameShapeCount {
+			sameShapeCount = c
 		}
 	}
 
-	// limit 是本轮允许并发 dispatch 的上限（当前等于 GPU 数量），
-	// 所以在模型形状一致时应尽量吃满；只有出现混跑风险时才主动收紧。
 	switch {
-	case uniqueStrongShapes == 1 && emptyStrongCount == 0 && strongCount > 0:
-		policy.BurstLimit = minInt(requested, maxSameShapeCount)
+	case uniqueShapes == 1 && !mixedEmptyStrong:
+		policy.IntraPace = 300 * time.Millisecond
+		policy.InterShapePace = 300 * time.Millisecond
 		if maxWeakCountPerTask >= 4 {
-			policy.Pace = 2500 * time.Millisecond
-			policy.Reason = "same_strong_shape_many_weak"
+			policy.IntraPace = 1200 * time.Millisecond
+			policy.InterShapePace = 1200 * time.Millisecond
+			policy.Reason = "same_shape_many_weak"
 		} else {
-			policy.Pace = 1 * time.Second
-			policy.Reason = "same_strong_shape"
+			policy.Reason = "same_shape"
 		}
-	case uniqueStrongShapes >= 2:
-		policy.BurstLimit = 1
-		policy.Pace = 5 * time.Second
-		policy.Reason = "mixed_strong_shapes"
-	case strongCount == 1 && weakCount >= 4:
-		policy.BurstLimit = minInt(2, requested)
-		policy.Pace = 3 * time.Second
-		policy.Reason = "single_strong_many_weak"
-	case strongCount == 1:
-		policy.BurstLimit = minInt(requested, max(2, minInt(3, parsedTaskCount)))
-		policy.Pace = 1500 * time.Millisecond
-		policy.Reason = "single_strong_model"
-	case weakCount >= 4:
-		policy.BurstLimit = 1
-		policy.Pace = 3 * time.Second
-		policy.Reason = "many_weak_models"
-	case weakCount >= 1:
-		policy.BurstLimit = minInt(2, requested)
-		policy.Pace = 1500 * time.Millisecond
-		policy.Reason = "weak_models_only"
+	case uniqueShapes == 1 && mixedEmptyStrong:
+		policy.IntraPace = 1500 * time.Millisecond
+		policy.InterShapePace = 1500 * time.Millisecond
+		policy.Reason = "same_empty_shape"
+	case uniqueShapes >= 2:
+		policy.IntraPace = 800 * time.Millisecond
+		policy.InterShapePace = 5 * time.Second
+		policy.Reason = "mixed_shapes"
 	default:
-		policy.BurstLimit = minInt(2, requested)
-		policy.Pace = 1 * time.Second
-		policy.Reason = "no_models_detected"
+		policy.Reason = "fallback"
 	}
 
-	if policy.BurstLimit <= 0 {
-		policy.BurstLimit = 1
-	}
-	if policy.Pace <= 0 {
-		policy.Pace = defaultDispatchPolicy.Pace
-	}
+	_ = sameShapeCount
+	_ = requested
 	return policy
 }
 
@@ -226,7 +192,7 @@ func max(a, b int) int {
 	return b
 }
 
-func dedupNonEmptyStrings(in []string) []string {
+func sortedDedupNonEmptyStrings(in []string) []string {
 	seen := make(map[string]struct{}, len(in))
 	out := make([]string, 0, len(in))
 	for _, s := range in {
@@ -238,6 +204,13 @@ func dedupNonEmptyStrings(in []string) []string {
 		}
 		seen[s] = struct{}{}
 		out = append(out, s)
+	}
+	for i := 0; i < len(out); i++ {
+		for j := i + 1; j < len(out); j++ {
+			if out[j] < out[i] {
+				out[i], out[j] = out[j], out[i]
+			}
+		}
 	}
 	return out
 }
@@ -251,6 +224,56 @@ func joinWithPipe(in []string) string {
 		result += "|" + in[i]
 	}
 	return result
+}
+
+type dispatchPlanItem struct {
+	Rec      model.DispatchTask
+	ShapeKey string
+}
+
+func (s *SchedulerService) buildDispatchPlan(tasks []model.DispatchTask, requested int) ([]dispatchPlanItem, dispatchPolicy) {
+	policy := s.dispatchPolicyFromTasks(tasks, requested)
+	if len(tasks) == 0 {
+		return nil, policy
+	}
+
+	groups := make(map[string][]model.DispatchTask)
+	order := make([]string, 0, len(tasks))
+	for _, rec := range tasks {
+		shapeKey := s.taskStrongShapeKey(rec)
+		if _, ok := groups[shapeKey]; !ok {
+			order = append(order, shapeKey)
+		}
+		groups[shapeKey] = append(groups[shapeKey], rec)
+	}
+
+	plan := make([]dispatchPlanItem, 0, len(tasks))
+	remaining := true
+	for remaining {
+		remaining = false
+		for _, shapeKey := range order {
+			bucket := groups[shapeKey]
+			if len(bucket) == 0 {
+				continue
+			}
+			plan = append(plan, dispatchPlanItem{Rec: bucket[0], ShapeKey: shapeKey})
+			groups[shapeKey] = bucket[1:]
+			if len(groups[shapeKey]) > 0 {
+				remaining = true
+			}
+		}
+	}
+
+	return plan, policy
+}
+
+func (s *SchedulerService) taskStrongShapeKey(rec model.DispatchTask) string {
+	var task types.ComfyTask
+	if err := json.Unmarshal([]byte(rec.Payload), &task); err != nil {
+		return ""
+	}
+	req := selector.ExtractWorkflowModelRequirements(task.WorkflowJSON)
+	return joinWithPipe(sortedDedupNonEmptyStrings(req.StrongRefs))
 }
 
 func backoffDuration(attempt int) time.Duration {

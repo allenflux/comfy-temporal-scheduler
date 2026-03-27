@@ -28,7 +28,7 @@ spec:
       labels:
         app: comfy-stack
     spec:
-      runtimeClassName: nvidia
+      runtimeClassName: nvidia-cdi
       nodeSelector:
         gpu-node: "true"
       containers:

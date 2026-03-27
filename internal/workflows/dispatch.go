@@ -158,8 +158,8 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 
 		nodeAO := workflow.ActivityOptions{
 			TaskQueue:              node.TaskQueue,
-			ScheduleToCloseTimeout: time.Duration(3000) * time.Second,
-			StartToCloseTimeout:    time.Duration(3000) * time.Second,
+			ScheduleToCloseTimeout: time.Duration(300) * time.Second,
+			StartToCloseTimeout:    time.Duration(600) * time.Second,
 			HeartbeatTimeout:       10 * time.Second,
 			WaitForCancellation:    true,
 			RetryPolicy:            &temporal.RetryPolicy{MaximumAttempts: 1},
@@ -254,6 +254,15 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 
 		if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkNodeFailureActivity, node.NodeID, class).Get(ctx, nil); err != nil {
 			logger.Error("mark node failure failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "class", class, "err", err)
+		}
+
+		if timeoutErr != nil {
+			markFinalFailure(estimated.TaskID, lastErrCode, runErr.Error())
+			return types.PromptResult{}, temporal.NewNonRetryableApplicationError(
+				fmt.Sprintf("task timed out on node %s: %v", node.NodeID, runErr),
+				lastErrCode,
+				nil,
+			)
 		}
 
 		if class == "bad_workflow" {

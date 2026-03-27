@@ -97,6 +97,16 @@ func PickBest(ctx context.Context, task types.ComfyTask, nodes []types.NodeInfo,
 
 		score, matchInfo, req := calcScore(n, task)
 
+		logger.Info("workflow model requirements",
+			"task_id", task.TaskID,
+			"workflow_type", task.WorkflowType,
+			"models", req.Models,
+			"strong_refs", req.StrongRefs,
+			"weak_refs", req.WeakRefs,
+			"loaders", req.Loaders,
+			"node_loaded_models", n.LoadedModels,
+		)
+
 		logger.Info("calc score",
 			"node_id", n.NodeID,
 			"task_id", task.TaskID,

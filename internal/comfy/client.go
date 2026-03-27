@@ -367,44 +367,6 @@ func (c *Client) GetModelsByFolder(ctx context.Context, folder string) ([]string
 	return flattenStringValues(data), nil
 }
 
-func (c *Client) GetLoadedModels(ctx context.Context) ([]string, error) {
-	stats, err := c.GetSystemStats(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	keys := []string{
-		"loaded_models",
-		"models_loaded",
-		"current_loaded_models",
-		"loaded_checkpoints",
-		"loaded_loras",
-	}
-
-	resultMap := make(map[string]struct{})
-	for _, key := range keys {
-		values := flattenStringValues(stats[key])
-		for _, v := range values {
-			v = strings.TrimSpace(v)
-			if v == "" {
-				continue
-			}
-			resultMap[v] = struct{}{}
-		}
-	}
-
-	if len(resultMap) == 0 {
-		return nil, errors.New("loaded models not exposed by current ComfyUI server")
-	}
-
-	result := make([]string, 0, len(resultMap))
-	for model := range resultMap {
-		result = append(result, model)
-	}
-	sort.Strings(result)
-	return result, nil
-}
-
 func flattenStringValues(v any) []string {
 	resultMap := make(map[string]struct{})
 	collectStringValues(v, resultMap)

@@ -104,7 +104,7 @@ func PickBest(ctx context.Context, task types.ComfyTask, nodes []types.NodeInfo,
 			"strong_refs", req.StrongRefs,
 			"weak_refs", req.WeakRefs,
 			"loaders", req.Loaders,
-			"node_loaded_models", n.LoadedModels,
+			"warm_models", n.WarmModels,
 		)
 
 		logger.Info("calc score",

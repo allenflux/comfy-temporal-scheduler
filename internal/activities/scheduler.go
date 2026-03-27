@@ -231,3 +231,13 @@ func cut(s string, n int) string {
 	}
 	return s[:n]
 }
+
+func (a *SchedulerActivities) SetNodeWarmModelsActivity(
+	ctx context.Context,
+	nodeID string,
+	task types.ComfyTask,
+) error {
+	req := selector.ExtractWorkflowModelRequirements(task.WorkflowJSON)
+	warmModels := req.Models
+	return a.Registry.SetNodeWarmModels(ctx, nodeID, warmModels, 30*time.Second)
+}

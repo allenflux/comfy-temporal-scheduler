@@ -32,7 +32,7 @@ type NodeInfo struct {
 	Healthy            bool      `json:"healthy"`
 	Models             []string  `json:"models,omitempty"`
 	CustomNodes        []string  `json:"custom_nodes,omitempty"`
-	LoadedModels       []string  `json:"loaded_models,omitempty"`
+	WarmModels         []string  `json:"warm_models,omitempty"`
 	TotalVRAMMB        int       `json:"total_vram_mb"`
 	UsedVRAMMB         int       `json:"used_vram_mb"`
 	FreeVRAMMB         int       `json:"free_vram_mb"`

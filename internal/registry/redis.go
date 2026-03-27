@@ -119,3 +119,30 @@ func (r *RedisRegistry) getNode(ctx context.Context, nodeID string) (types.NodeI
 	}
 	return n, nil
 }
+
+func (r *RedisRegistry) nodeWarmModelsKey(nodeID string) string {
+	return fmt.Sprintf("%s:nodes:%s:warm_models", r.prefix, nodeID)
+}
+
+func (r *RedisRegistry) SetNodeWarmModels(ctx context.Context, nodeID string, warmModels []string, ttl time.Duration) error {
+	b, err := json.Marshal(warmModels)
+	if err != nil {
+		return err
+	}
+	return r.client.Set(ctx, r.nodeWarmModelsKey(nodeID), b, ttl).Err()
+}
+
+func (r *RedisRegistry) GetNodeWarmModels(ctx context.Context, nodeID string) ([]string, error) {
+	data, err := r.client.Get(ctx, r.nodeWarmModelsKey(nodeID)).Bytes()
+	if errors.Is(err, redis.Nil) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var warmModels []string
+	if err := json.Unmarshal(data, &warmModels); err != nil {
+		return nil, err
+	}
+	return warmModels, nil
+}

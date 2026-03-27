@@ -1,7 +1,6 @@
 package main
 
 import (
-	common_tools "comfy-temporal-scheduler/internal/common-tools"
 	"comfy-temporal-scheduler/internal/temporalx"
 	"context"
 	"log"
@@ -16,7 +15,6 @@ import (
 	"comfy-temporal-scheduler/internal/types"
 
 	"github.com/redis/go-redis/v9"
-	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
 )
@@ -30,7 +28,7 @@ func main() {
 	reg := registry.NewRedisRegistry(rdb, cfg.Redis.Prefix)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	logger := activity.GetLogger(ctx)
+	//logger := activity.GetLogger(ctx)
 	defer stop()
 
 	//cc := comfy.NewClient(cfg.NodeAgent.ComfyBaseURL, cfg.NodeAgent.PollInterval, cfg.NodeAgent.HistoryTimeout)
@@ -67,22 +65,11 @@ func main() {
 					node.FreeVRAMMB = cfg.NodeAgent.TotalVRAMMB
 				}
 
-				loadedModels, err := cc.GetLoadedModels(ctx)
+				node.WarmModels, err = reg.GetNodeWarmModels(ctx, node.NodeID)
 				if err != nil {
-					logger.Error("get loaded models failed",
-						"node_id", node.NodeID,
-						"base_url", node.BaseURL,
-						"err", err,
-					)
-					loadedModels = nil
-				} else {
-					logger.Info("get loaded models success",
-						"node_id", node.NodeID,
-						"base_url", node.BaseURL,
-						"loaded_models", loadedModels,
-					)
+					log.Printf("Error getting node warm models: %v", err)
+					node.WarmModels = nil
 				}
-				node.LoadedModels = common_tools.NormalizeStringSlice(loadedModels)
 
 				if err := reg.UpsertNode(ctx, node, 20*time.Second); err != nil {
 					log.Printf("registry heartbeat failed: %v", err)

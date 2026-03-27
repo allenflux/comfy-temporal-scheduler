@@ -180,7 +180,7 @@ func calcScore(n types.NodeInfo, task types.ComfyTask) (float64, LoadedModelMatc
 		0.02*jitter
 
 	req := ExtractWorkflowModelRequirements(task.WorkflowJSON)
-	matchInfo := CalcLoadedModelMatchScore(req, n.LoadedModels)
+	matchInfo := CalcLoadedModelMatchScore(req, n.WarmModels)
 
 	finalScore := baseScore + matchInfo.Score
 	if finalScore < 0 {

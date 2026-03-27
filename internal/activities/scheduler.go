@@ -263,7 +263,7 @@ func (a *SchedulerActivities) SetNodeWarmModelsActivity(
 ) error {
 	req := selector.ExtractWorkflowModelRequirements(task.WorkflowJSON)
 	warmModels := req.Models
-	return a.Registry.SetNodeWarmModels(ctx, nodeID, warmModels, 30*time.Second)
+	return a.Registry.SetNodeWarmModels(ctx, nodeID, warmModels, 300*time.Second)
 }
 
 func (a *SchedulerActivities) TryAcquireNodeLeaseActivity(

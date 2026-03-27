@@ -227,13 +227,6 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 		lastErrCode = "RUN_PROMPT_ERR"
 
 		var class string
-		//if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).ClassifyErrorActivity, runErr.Error()).Get(ctx, &class); err != nil {
-		//	logger.Error("classify error failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "err", err)
-		//	class = "unknown"
-		//}
-		//if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkNodeFailureActivity, node.NodeID, class).Get(ctx, nil); err != nil {
-		//	logger.Error("mark node failure failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "class", class, "err", err)
-		//}
 		var timeoutErr *temporal.TimeoutError
 		if errors.As(runErr, &timeoutErr) {
 			switch timeoutErr.TimeoutType() {

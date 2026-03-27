@@ -152,11 +152,11 @@ func (r *RedisRegistry) GetNodeWarmModels(ctx context.Context, nodeID string) ([
 }
 
 func (r *RedisRegistry) nodeLeaseKey(nodeID string) string {
-	return fmt.Sprintf("%s:leases:nodes:%s", r.prefix, nodeID)
+	return fmt.Sprintf("%s:leases:v1:nodes:%s", r.prefix, nodeID)
 }
 
 func (r *RedisRegistry) nodeLeaseOwnerKey(taskID string) string {
-	return fmt.Sprintf("%s:leases:tasks:%s", r.prefix, taskID)
+	return fmt.Sprintf("%s:leases:v1:tasks:%s", r.prefix, taskID)
 }
 
 type NodeLease struct {

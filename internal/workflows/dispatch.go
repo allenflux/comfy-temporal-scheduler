@@ -282,10 +282,3 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 	markFinalFailure(estimated.TaskID, lastErrCode, finalMessage)
 	return types.PromptResult{}, temporal.NewNonRetryableApplicationError(finalMessage, lastErrCode, nil)
 }
-
-func m(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
-}

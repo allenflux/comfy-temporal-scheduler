@@ -19,7 +19,7 @@ metadata:
   namespace: comfy
 spec:
   serviceName: comfy-stack-headless
-  replicas: 8
+  replicas: 1
   selector:
     matchLabels:
       app: comfy-stack
@@ -28,12 +28,18 @@ spec:
       labels:
         app: comfy-stack
     spec:
+      runtimeClassName: nvidia
       nodeSelector:
         gpu-node: "true"
       containers:
         - name: comfyui
           image: tw-harbor.aiaipool.com/abab/comfyui-cuda12-8-trt@sha256:daacdbe437f90eaa18d042ce07f8ca9439d6b8ac5fea4b2623f63c8a55d8e065
           imagePullPolicy: IfNotPresent
+          env:
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: "void"
+            - name: CUDA_VISIBLE_DEVICES
+              value: ""
           ports:
             - containerPort: 8188
           volumeMounts:

@@ -16,11 +16,13 @@ import (
 	"comfy-temporal-scheduler/internal/types"
 
 	"github.com/redis/go-redis/v9"
+	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/worker"
 )
 
 func main() {
+
 	cfg := config.Load()
 	taskQueue := cfg.EffectiveNodeTaskQueue()
 
@@ -28,6 +30,7 @@ func main() {
 	reg := registry.NewRedisRegistry(rdb, cfg.Redis.Prefix)
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	logger := activity.GetLogger(ctx)
 	defer stop()
 
 	//cc := comfy.NewClient(cfg.NodeAgent.ComfyBaseURL, cfg.NodeAgent.PollInterval, cfg.NodeAgent.HistoryTimeout)
@@ -66,7 +69,18 @@ func main() {
 
 				loadedModels, err := cc.GetLoadedModels(ctx)
 				if err != nil {
+					logger.Error("get loaded models failed",
+						"node_id", node.NodeID,
+						"base_url", node.BaseURL,
+						"err", err,
+					)
 					loadedModels = nil
+				} else {
+					logger.Info("get loaded models success",
+						"node_id", node.NodeID,
+						"base_url", node.BaseURL,
+						"loaded_models", loadedModels,
+					)
 				}
 				node.LoadedModels = common_tools.NormalizeStringSlice(loadedModels)
 

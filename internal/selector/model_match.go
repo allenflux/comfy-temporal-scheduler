@@ -118,11 +118,13 @@ func CalcLoadedModelMatchScore(taskReq WorkflowModelRequirements, loadedModels [
 		if _, ok := loadedSet[nm]; ok {
 			strongHit++
 			matched = append(matched, m)
-			score -= 0.18
+			// 强命中要明显奖励，优先让同主模型任务继续打到同一节点
+			score -= 0.45
 		} else {
 			strongMiss++
 			missed = append(missed, m)
-			score += 0.12
+			// 强未命中要明显惩罚，避免不同大模型在同节点来回切换导致 OOM
+			score += 0.65
 		}
 	}
 
@@ -135,12 +137,22 @@ func CalcLoadedModelMatchScore(taskReq WorkflowModelRequirements, loadedModels [
 		if _, ok := loadedSet[nm]; ok {
 			weakHit++
 			matched = append(matched, m)
-			score -= 0.04
+			score -= 0.08
 		} else {
 			weakMiss++
 			missed = append(missed, m)
-			score += 0.02
+			score += 0.10
 		}
+	}
+
+	// 只要存在强未命中，再追加一次固定惩罚，进一步压低跨主模型混跑概率
+	if strongMiss > 0 {
+		score += 0.50 + float64(strongMiss-1)*0.20
+	}
+
+	// 如果强命中完整，给一个额外奖励，让同类任务更容易聚集到同类热节点
+	if len(taskReq.StrongRefs) > 0 && strongHit == len(taskReq.StrongRefs) {
+		score -= 0.35
 	}
 
 	return LoadedModelMatchScore{
@@ -169,20 +181,31 @@ func calcScore(n types.NodeInfo, task types.ComfyTask) (float64, LoadedModelMatc
 	queuePressure := float64(n.QueueDepthEstimate) / 10.0
 	oomPenalty := float64(n.RecentOOMCount) * 0.4
 	errorPenalty := float64(n.RecentErrorCount) * 0.1
-	jitter := rand.New(rand.NewSource(time.Now().UnixNano())).Float64() * 0.02
+	jitter := rand.New(rand.NewSource(time.Now().UnixNano())).Float64() * 0.005
 
-	baseScore := 0.45*gpuPressure +
-		0.20*concurrencyPressure +
-		0.10*latencyPressure +
-		0.10*queuePressure +
-		0.10*oomPenalty +
-		0.03*errorPenalty +
-		0.02*jitter
+	baseScore := 0.35*gpuPressure +
+		0.18*concurrencyPressure +
+		0.08*latencyPressure +
+		0.06*queuePressure +
+		0.18*oomPenalty +
+		0.05*errorPenalty +
+		0.01*jitter
 
 	req := ExtractWorkflowModelRequirements(task.WorkflowJSON)
 	matchInfo := CalcLoadedModelMatchScore(req, n.WarmModels)
 
 	finalScore := baseScore + matchInfo.Score
+
+	// 如果主模型存在未命中，额外抬高分数，尽量避免被选中
+	if matchInfo.StrongMiss > 0 {
+		finalScore += 1.20 + float64(matchInfo.StrongMiss-1)*0.40
+	}
+
+	// 反过来，如果主模型完全命中，给予额外奖励，让任务更稳定地打到热模型节点
+	if len(req.StrongRefs) > 0 && matchInfo.StrongHit == len(req.StrongRefs) {
+		finalScore -= 0.40
+	}
+
 	if finalScore < 0 {
 		finalScore = 0
 	}

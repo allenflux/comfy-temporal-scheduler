@@ -111,10 +111,13 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 
 		leaseKeeper := fmt.Sprintf("lease-keeper:%s:%s", node.NodeID, estimated.TaskID)
 		childOpts := workflow.ChildWorkflowOptions{
-			WorkflowID: leaseKeeper,
-			TaskQueue:  common_consts.SchedulerLeaseTaskQueue,
+			WorkflowID:            leaseKeeper,
+			TaskQueue:             common_consts.SchedulerLeaseTaskQueue,
+			ParentClosePolicy:     enumspb.PARENT_CLOSE_POLICY_TERMINATE,
+			WorkflowIDReusePolicy: enumspb.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE_FAILED_ONLY,
 		}
-		childCtx := workflow.WithChildOptions(ctx, childOpts)
+		childBaseCtx := workflow.WithChildOptions(ctx, childOpts)
+		childCtx, cancelLeaseKeeper := workflow.WithCancel(childBaseCtx)
 
 		leaseFuture := workflow.ExecuteChildWorkflow(
 			childCtx,
@@ -133,6 +136,8 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 				"node_id", node.NodeID,
 				"err", err,
 			)
+
+			cancelLeaseKeeper()
 
 			if releaseErr := workflow.ExecuteActivity(
 				ctx,
@@ -155,7 +160,7 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 			TaskQueue:              node.TaskQueue,
 			ScheduleToCloseTimeout: time.Duration(max(estimated.EstimatedSeconds, 300)+600) * time.Second,
 			StartToCloseTimeout:    time.Duration(max(estimated.EstimatedSeconds, 300)+300) * time.Second,
-			HeartbeatTimeout:       15 * time.Second,
+			HeartbeatTimeout:       10 * time.Second,
 			WaitForCancellation:    true,
 			RetryPolicy:            &temporal.RetryPolicy{MaximumAttempts: 1},
 		}
@@ -165,6 +170,8 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 		runStartedAt := workflow.Now(ctx)
 		runErr := workflow.ExecuteActivity(nodeCtx, (*activities.NodeActivities).RunPromptOnNodeActivity, estimated, node).Get(nodeCtx, &result)
 		runFinishedAt := workflow.Now(ctx)
+
+		cancelLeaseKeeper()
 		if err := workflow.SignalExternalWorkflow(
 			ctx,
 			leaseKeeper,
@@ -178,6 +185,17 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 				"lease_keeper", leaseKeeper,
 				"err", err,
 			)
+		}
+		if err := leaseFuture.Get(ctx, nil); err != nil {
+			var canceledErr *temporal.CanceledError
+			if !errors.As(err, &canceledErr) {
+				logger.Error("lease keeper exit wait failed",
+					"task_id", estimated.TaskID,
+					"node_id", node.NodeID,
+					"lease_keeper", leaseKeeper,
+					"err", err,
+				)
+			}
 		}
 
 		if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).ReleaseNodeLeaseActivity, node.NodeID, estimated.TaskID).Get(ctx, nil); err != nil {
@@ -240,6 +258,10 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 		}
 
 		logger.Error("run prompt on node failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "class", class, "attempt", i+1, "max_attempts", maxAttempts, "run_started_at", runStartedAt, "run_finished_at", runFinishedAt, "run_seconds", runFinishedAt.Sub(runStartedAt).Seconds(), "err", runErr)
+
+		if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkNodeFailureActivity, node.NodeID, class).Get(ctx, nil); err != nil {
+			logger.Error("mark node failure failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "class", class, "err", err)
+		}
 
 		if class == "bad_workflow" {
 			markFinalFailure(estimated.TaskID, "BAD_WORKFLOW", runErr.Error())

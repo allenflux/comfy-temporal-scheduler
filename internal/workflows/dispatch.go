@@ -94,7 +94,7 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 			if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkTaskSuccessActivity, estimated.TaskID, node.NodeID).Get(ctx, nil); err != nil {
 				logger.Error("mark task success failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "err", err)
 			}
-			if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).SetNodeWarmModelsActivity, node.NodeID, estimated); err != nil {
+			if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).SetNodeWarmModelsActivity, node.NodeID, estimated).Get(ctx, nil); err != nil {
 				logger.Error("set warm models failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "err", err)
 			}
 			return result, nil

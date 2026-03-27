@@ -84,6 +84,8 @@ func (a *SchedulerActivities) PickNodeActivity(ctx context.Context, task types.C
 	if err != nil {
 		return types.NodeInfo{}, err
 	}
+	availableNodes := make([]types.NodeInfo, 0, len(nodes))
+
 	logger := activity.GetLogger(ctx)
 	for i, n := range nodes {
 		logger.Info("candidate node",
@@ -105,8 +107,30 @@ func (a *SchedulerActivities) PickNodeActivity(ctx context.Context, task types.C
 			"cooldown_until", n.CooldownUntil,
 			"last_heartbeat_at", n.LastHeartbeatAt,
 		)
+		leased, lease, err := a.Registry.IsNodeLeased(ctx, n.NodeID)
+		if err != nil {
+			logger.Error("check node lease failed",
+				"node_id", n.NodeID,
+				"err", err,
+			)
+			continue
+		}
+		if leased {
+			logger.Info("skip leased node",
+				"node_id", n.NodeID,
+				"lease_task_id", lease.TaskID,
+				"lease_owner", lease.Owner,
+				"lease_workflow_id", lease.WorkflowID,
+				"lease_run_id", lease.RunID,
+				"lease_created_at", lease.CreatedAt,
+				"lease_expire_at", lease.ExpireAt,
+			)
+			continue
+		}
+
+		availableNodes = append(availableNodes, n)
 	}
-	return selector.PickBest(ctx, task, nodes, tried)
+	return selector.PickBest(ctx, task, availableNodes, tried)
 }
 
 func (a *SchedulerActivities) MarkNodeFailureActivity(ctx context.Context, nodeID string, classification string) error {
@@ -240,4 +264,93 @@ func (a *SchedulerActivities) SetNodeWarmModelsActivity(
 	req := selector.ExtractWorkflowModelRequirements(task.WorkflowJSON)
 	warmModels := req.Models
 	return a.Registry.SetNodeWarmModels(ctx, nodeID, warmModels, 30*time.Second)
+}
+
+func (a *SchedulerActivities) TryAcquireNodeLeaseActivity(
+	ctx context.Context,
+	nodeID string,
+	taskID string,
+	owner string,
+	workflowID string,
+	runID string,
+	ttl time.Duration,
+) (bool, error) {
+	logger := activity.GetLogger(ctx)
+
+	ok, err := a.Registry.TryAcquireNodeLease(ctx, nodeID, taskID, owner, workflowID, runID, ttl)
+	if err != nil {
+		logger.Error("try acquire node lease failed",
+			"node_id", nodeID,
+			"task_id", taskID,
+			"owner", owner,
+			"workflow_id", workflowID,
+			"run_id", runID,
+			"ttl", ttl,
+			"err", err,
+		)
+		return false, err
+	}
+
+	if ok {
+		logger.Info("node lease acquired",
+			"node_id", nodeID,
+			"task_id", taskID,
+			"owner", owner,
+			"workflow_id", workflowID,
+			"run_id", runID,
+			"ttl", ttl,
+		)
+	} else {
+		logger.Info("node lease already exists",
+			"node_id", nodeID,
+			"task_id", taskID,
+			"owner", owner,
+			"workflow_id", workflowID,
+			"run_id", runID,
+			"ttl", ttl,
+		)
+	}
+
+	return ok, nil
+}
+
+func (a *SchedulerActivities) ReleaseNodeLeaseActivity(
+	ctx context.Context,
+	nodeID string,
+	taskID string,
+) (bool, error) {
+	logger := activity.GetLogger(ctx)
+
+	released, err := a.Registry.ReleaseNodeLease(ctx, nodeID, taskID)
+	if err != nil {
+		logger.Error("release node lease failed",
+			"node_id", nodeID,
+			"task_id", taskID,
+			"err", err,
+		)
+		return false, err
+	}
+
+	if released {
+		logger.Info("node lease released",
+			"node_id", nodeID,
+			"task_id", taskID,
+		)
+	} else {
+		logger.Info("node lease not released",
+			"node_id", nodeID,
+			"task_id", taskID,
+		)
+	}
+
+	return released, nil
+}
+
+func (a *SchedulerActivities) RenewNodeLeaseActivity(
+	ctx context.Context,
+	nodeID string,
+	taskID string,
+	ttl time.Duration,
+) (bool, error) {
+	return a.Registry.RenewNodeLease(ctx, nodeID, taskID, ttl)
 }

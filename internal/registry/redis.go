@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"comfy-temporal-scheduler/internal/types"
@@ -148,4 +149,179 @@ func (r *RedisRegistry) GetNodeWarmModels(ctx context.Context, nodeID string) ([
 		return nil, err
 	}
 	return warmModels, nil
+}
+
+func (r *RedisRegistry) nodeLeaseKey(nodeID string) string {
+	return fmt.Sprintf("%s:leases:nodes:%s", r.prefix, nodeID)
+}
+
+func (r *RedisRegistry) nodeLeaseOwnerKey(taskID string) string {
+	return fmt.Sprintf("%s:leases:tasks:%s", r.prefix, taskID)
+}
+
+type NodeLease struct {
+	NodeID     string    `json:"node_id"`
+	TaskID     string    `json:"task_id"`
+	Owner      string    `json:"owner,omitempty"`
+	WorkflowID string    `json:"workflow_id,omitempty"`
+	RunID      string    `json:"run_id,omitempty"`
+	CreatedAt  time.Time `json:"created_at"`
+	ExpireAt   time.Time `json:"expire_at"`
+}
+
+func (r *RedisRegistry) TryAcquireNodeLease(ctx context.Context, nodeID, taskID, owner, workflowID, runID string, ttl time.Duration) (bool, error) {
+	if strings.TrimSpace(nodeID) == "" {
+		return false, fmt.Errorf("nodeID is required")
+	}
+	if strings.TrimSpace(taskID) == "" {
+		return false, fmt.Errorf("taskID is required")
+	}
+	if ttl <= 0 {
+		return false, fmt.Errorf("ttl must be greater than 0")
+	}
+
+	now := time.Now()
+	lease := NodeLease{
+		NodeID:     nodeID,
+		TaskID:     taskID,
+		Owner:      owner,
+		WorkflowID: workflowID,
+		RunID:      runID,
+		CreatedAt:  now,
+		ExpireAt:   now.Add(ttl),
+	}
+
+	b, err := json.Marshal(lease)
+	if err != nil {
+		return false, err
+	}
+
+	nodeKey := r.nodeLeaseKey(nodeID)
+	taskKey := r.nodeLeaseOwnerKey(taskID)
+
+	ok, err := r.client.SetNX(ctx, nodeKey, b, ttl).Result()
+	if err != nil {
+		return false, err
+	}
+	if !ok {
+		return false, nil
+	}
+
+	if err := r.client.Set(ctx, taskKey, nodeID, ttl).Err(); err != nil {
+		_ = r.client.Del(ctx, nodeKey).Err()
+		return false, err
+	}
+
+	return true, nil
+}
+
+func (r *RedisRegistry) RenewNodeLease(ctx context.Context, nodeID, taskID string, ttl time.Duration) (bool, error) {
+	if strings.TrimSpace(nodeID) == "" {
+		return false, fmt.Errorf("nodeID is required")
+	}
+	if strings.TrimSpace(taskID) == "" {
+		return false, fmt.Errorf("taskID is required")
+	}
+	if ttl <= 0 {
+		return false, fmt.Errorf("ttl must be greater than 0")
+	}
+
+	lease, err := r.GetNodeLease(ctx, nodeID)
+	if errors.Is(err, redis.Nil) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if lease.TaskID != taskID {
+		return false, nil
+	}
+
+	now := time.Now()
+	lease.CreatedAt = now
+	lease.ExpireAt = now.Add(ttl)
+
+	b, err := json.Marshal(lease)
+	if err != nil {
+		return false, err
+	}
+
+	nodeKey := r.nodeLeaseKey(nodeID)
+	taskKey := r.nodeLeaseOwnerKey(taskID)
+
+	pipe := r.client.TxPipeline()
+	pipe.Set(ctx, nodeKey, b, ttl)
+	pipe.Set(ctx, taskKey, nodeID, ttl)
+	_, err = pipe.Exec(ctx)
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (r *RedisRegistry) ReleaseNodeLease(ctx context.Context, nodeID, taskID string) (bool, error) {
+	if strings.TrimSpace(nodeID) == "" {
+		return false, fmt.Errorf("nodeID is required")
+	}
+	if strings.TrimSpace(taskID) == "" {
+		return false, fmt.Errorf("taskID is required")
+	}
+
+	lease, err := r.GetNodeLease(ctx, nodeID)
+	if errors.Is(err, redis.Nil) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if lease.TaskID != taskID {
+		return false, nil
+	}
+
+	nodeKey := r.nodeLeaseKey(nodeID)
+	taskKey := r.nodeLeaseOwnerKey(taskID)
+
+	pipe := r.client.TxPipeline()
+	pipe.Del(ctx, nodeKey)
+	pipe.Del(ctx, taskKey)
+	_, err = pipe.Exec(ctx)
+	if err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (r *RedisRegistry) GetNodeLease(ctx context.Context, nodeID string) (*NodeLease, error) {
+	if strings.TrimSpace(nodeID) == "" {
+		return nil, fmt.Errorf("nodeID is required")
+	}
+
+	data, err := r.client.Get(ctx, r.nodeLeaseKey(nodeID)).Bytes()
+	if err != nil {
+		return nil, err
+	}
+
+	var lease NodeLease
+	if err := json.Unmarshal(data, &lease); err != nil {
+		return nil, err
+	}
+	return &lease, nil
+}
+
+func (r *RedisRegistry) GetNodeIDByTaskLease(ctx context.Context, taskID string) (string, error) {
+	if strings.TrimSpace(taskID) == "" {
+		return "", fmt.Errorf("taskID is required")
+	}
+	return r.client.Get(ctx, r.nodeLeaseOwnerKey(taskID)).Result()
+}
+
+func (r *RedisRegistry) IsNodeLeased(ctx context.Context, nodeID string) (bool, *NodeLease, error) {
+	lease, err := r.GetNodeLease(ctx, nodeID)
+	if errors.Is(err, redis.Nil) {
+		return false, nil, nil
+	}
+	if err != nil {
+		return false, nil, err
+	}
+	return true, lease, nil
 }

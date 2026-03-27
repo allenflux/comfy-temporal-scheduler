@@ -1,6 +1,7 @@
 package workflows
 
 import (
+	common_consts "comfy-temporal-scheduler/internal/common-consts"
 	"fmt"
 	"time"
 
@@ -63,9 +64,89 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 			continue
 		}
 
+		leaseTTL := 90 * time.Second
+		var leaseAcquired bool
+		leaseErr := workflow.ExecuteActivity(
+			ctx,
+			(*activities.SchedulerActivities).TryAcquireNodeLeaseActivity,
+			node.NodeID,
+			estimated.TaskID,
+			"dispatcher",
+			workflow.GetInfo(ctx).WorkflowExecution.ID,
+			workflow.GetInfo(ctx).WorkflowExecution.RunID,
+			leaseTTL,
+		).Get(ctx, &leaseAcquired)
+
+		if leaseErr != nil {
+			lastErr = leaseErr
+			lastErrCode = "ACQUIRE_NODE_LEASE_ERR"
+			logger.Error("acquire node lease failed",
+				"task_id", estimated.TaskID,
+				"node_id", node.NodeID,
+				"attempt", i+1,
+				"max_attempts", maxAttempts,
+				"err", leaseErr,
+			)
+			tried[node.NodeID] = true
+			continue
+		}
+
+		if !leaseAcquired {
+			logger.Info("node lease already taken, skip node",
+				"task_id", estimated.TaskID,
+				"node_id", node.NodeID,
+				"attempt", i+1,
+				"max_attempts", maxAttempts,
+			)
+			tried[node.NodeID] = true
+			continue
+		}
+
 		logger.Info("dispatching task", "task_id", estimated.TaskID, "node_id", node.NodeID, "queue", node.TaskQueue, "attempt", i+1, "max_attempts", maxAttempts)
 		if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkTaskRunningActivity, estimated.TaskID, node.NodeID).Get(ctx, nil); err != nil {
 			logger.Error("mark task running failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "err", err)
+		}
+
+		leaseKeeper := fmt.Sprintf("lease-keeper:%s:%s", node.NodeID, estimated.TaskID)
+		childOpts := workflow.ChildWorkflowOptions{
+			WorkflowID: leaseKeeper,
+			TaskQueue:  common_consts.SchedulerLeaseTaskQueue,
+		}
+		childCtx := workflow.WithChildOptions(ctx, childOpts)
+
+		leaseFuture := workflow.ExecuteChildWorkflow(
+			childCtx,
+			KeepNodeLeaseWorkflow,
+			node.NodeID,
+			estimated.TaskID,
+			2*time.Minute,
+			30*time.Second,
+		)
+
+		if err := leaseFuture.GetChildWorkflowExecution().Get(ctx, nil); err != nil {
+			lastErr = err
+			lastErrCode = "START_LEASE_KEEPER_ERR"
+			logger.Error("start lease keeper failed",
+				"task_id", estimated.TaskID,
+				"node_id", node.NodeID,
+				"err", err,
+			)
+
+			if releaseErr := workflow.ExecuteActivity(
+				ctx,
+				(*activities.SchedulerActivities).ReleaseNodeLeaseActivity,
+				node.NodeID,
+				estimated.TaskID,
+			).Get(ctx, nil); releaseErr != nil {
+				logger.Error("release node lease after child workflow start failure failed",
+					"task_id", estimated.TaskID,
+					"node_id", node.NodeID,
+					"err", releaseErr,
+				)
+			}
+
+			tried[node.NodeID] = true
+			continue
 		}
 
 		nodeAO := workflow.ActivityOptions{
@@ -79,6 +160,25 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 
 		var result types.PromptResult
 		runErr := workflow.ExecuteActivity(nodeCtx, (*activities.NodeActivities).RunPromptOnNodeActivity, estimated, node).Get(nodeCtx, &result)
+
+		if err := workflow.SignalExternalWorkflow(
+			ctx,
+			leaseKeeper,
+			"",
+			common_consts.LeaseKeeperSignalStop,
+			"task finished",
+		).Get(ctx, nil); err != nil {
+			logger.Error("signal lease keeper stop failed",
+				"task_id", estimated.TaskID,
+				"node_id", node.NodeID,
+				"lease_keeper", leaseKeeper,
+				"err", err,
+			)
+		}
+
+		if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).ReleaseNodeLeaseActivity, node.NodeID, estimated.TaskID).Get(ctx, nil); err != nil {
+			logger.Error("release node lease failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "err", err)
+		}
 		if runErr == nil {
 			if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkNodeSuccessActivity, node.NodeID).Get(ctx, nil); err != nil {
 				logger.Error("mark node success failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "err", err)

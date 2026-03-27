@@ -2,12 +2,14 @@ package workflows
 
 import (
 	common_consts "comfy-temporal-scheduler/internal/common-consts"
+	"errors"
 	"fmt"
 	"time"
 
 	"comfy-temporal-scheduler/internal/activities"
 	"comfy-temporal-scheduler/internal/types"
 
+	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/sdk/temporal"
 	"go.temporal.io/sdk/workflow"
 )
@@ -153,14 +155,16 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 			TaskQueue:              node.TaskQueue,
 			ScheduleToCloseTimeout: time.Duration(max(estimated.EstimatedSeconds, 300)+600) * time.Second,
 			StartToCloseTimeout:    time.Duration(max(estimated.EstimatedSeconds, 300)+300) * time.Second,
-			HeartbeatTimeout:       45 * time.Second,
+			HeartbeatTimeout:       15 * time.Second,
+			WaitForCancellation:    true,
 			RetryPolicy:            &temporal.RetryPolicy{MaximumAttempts: 1},
 		}
 		nodeCtx := workflow.WithActivityOptions(ctx, nodeAO)
 
 		var result types.PromptResult
+		runStartedAt := workflow.Now(ctx)
 		runErr := workflow.ExecuteActivity(nodeCtx, (*activities.NodeActivities).RunPromptOnNodeActivity, estimated, node).Get(nodeCtx, &result)
-
+		runFinishedAt := workflow.Now(ctx)
 		if err := workflow.SignalExternalWorkflow(
 			ctx,
 			leaseKeeper,
@@ -205,15 +209,37 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 		lastErrCode = "RUN_PROMPT_ERR"
 
 		var class string
-		if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).ClassifyErrorActivity, runErr.Error()).Get(ctx, &class); err != nil {
-			logger.Error("classify error failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "err", err)
-			class = "unknown"
-		}
-		if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkNodeFailureActivity, node.NodeID, class).Get(ctx, nil); err != nil {
-			logger.Error("mark node failure failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "class", class, "err", err)
+		//if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).ClassifyErrorActivity, runErr.Error()).Get(ctx, &class); err != nil {
+		//	logger.Error("classify error failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "err", err)
+		//	class = "unknown"
+		//}
+		//if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).MarkNodeFailureActivity, node.NodeID, class).Get(ctx, nil); err != nil {
+		//	logger.Error("mark node failure failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "class", class, "err", err)
+		//}
+		var timeoutErr *temporal.TimeoutError
+		if errors.As(runErr, &timeoutErr) {
+			switch timeoutErr.TimeoutType() {
+			case enumspb.TIMEOUT_TYPE_HEARTBEAT:
+				class = "node_heartbeat_timeout"
+				lastErrCode = "NODE_HEARTBEAT_TIMEOUT"
+			case enumspb.TIMEOUT_TYPE_START_TO_CLOSE:
+				class = "node_run_timeout"
+				lastErrCode = "NODE_RUN_TIMEOUT"
+			case enumspb.TIMEOUT_TYPE_SCHEDULE_TO_CLOSE:
+				class = "node_schedule_timeout"
+				lastErrCode = "NODE_SCHEDULE_TIMEOUT"
+			default:
+				class = "node_timeout"
+				lastErrCode = "NODE_TIMEOUT"
+			}
+		} else {
+			if err := workflow.ExecuteActivity(ctx, (*activities.SchedulerActivities).ClassifyErrorActivity, runErr.Error()).Get(ctx, &class); err != nil {
+				logger.Error("classify error failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "err", err)
+				class = "unknown"
+			}
 		}
 
-		logger.Error("run prompt on node failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "class", class, "attempt", i+1, "max_attempts", maxAttempts, "err", runErr)
+		logger.Error("run prompt on node failed", "task_id", estimated.TaskID, "node_id", node.NodeID, "class", class, "attempt", i+1, "max_attempts", maxAttempts, "run_started_at", runStartedAt, "run_finished_at", runFinishedAt, "run_seconds", runFinishedAt.Sub(runStartedAt).Seconds(), "err", runErr)
 
 		if class == "bad_workflow" {
 			markFinalFailure(estimated.TaskID, "BAD_WORKFLOW", runErr.Error())

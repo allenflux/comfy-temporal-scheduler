@@ -14,6 +14,9 @@ temporal workflow terminate \
 --reason "force cleanup old workflows" \
 --yes
 
+
+kubectl logs comfy-stack-5 -n comfy --previous
+
 它的目标是把 AI 工作流任务稳定地分发到多个 ComfyUI 节点执行，并且支持：
 
 - API 接入任务

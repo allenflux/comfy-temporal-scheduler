@@ -158,8 +158,8 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 
 		nodeAO := workflow.ActivityOptions{
 			TaskQueue:              node.TaskQueue,
-			ScheduleToCloseTimeout: time.Duration(300) * time.Second,
-			StartToCloseTimeout:    time.Duration(300) * time.Second,
+			ScheduleToCloseTimeout: time.Duration(3000) * time.Second,
+			StartToCloseTimeout:    time.Duration(3000) * time.Second,
 			HeartbeatTimeout:       10 * time.Second,
 			WaitForCancellation:    true,
 			RetryPolicy:            &temporal.RetryPolicy{MaximumAttempts: 1},

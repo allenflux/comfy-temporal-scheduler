@@ -56,25 +56,23 @@ func ExtractWorkflowModelRequirements(workflow map[string]any) WorkflowModelRequ
 		for key, rawVal := range inputs {
 			keyNorm := normalizeKey(key)
 
-			strVal, ok := rawVal.(string)
-			if !ok {
-				continue
-			}
-			strVal = normalizeModelName(strVal)
-			if strVal == "" {
+			values := extractStringValuesDeep(rawVal)
+			if len(values) == 0 {
 				continue
 			}
 
-			if !looksLikeModelValue(keyNorm, strVal) {
-				continue
-			}
+			for _, strVal := range values {
+				if !looksLikeModelValue(keyNorm, strVal) {
+					continue
+				}
 
-			modelSet[strVal] = struct{}{}
+				modelSet[strVal] = struct{}{}
 
-			if isStrongModelKey(keyNorm, classType) {
-				strongSet[strVal] = struct{}{}
-			} else {
-				weakSet[strVal] = struct{}{}
+				if isStrongModelKey(keyNorm, classType) {
+					strongSet[strVal] = struct{}{}
+				} else {
+					weakSet[strVal] = struct{}{}
+				}
 			}
 		}
 	}
@@ -86,7 +84,6 @@ func ExtractWorkflowModelRequirements(workflow map[string]any) WorkflowModelRequ
 		WeakRefs:   mapKeysSorted(weakSet),
 	}
 }
-
 func CalcLoadedModelMatchScore(taskReq WorkflowModelRequirements, loadedModels []string) LoadedModelMatchScore {
 	// loadedModels 没上报出来时，不奖不罚，保持中性
 	if len(loadedModels) == 0 {
@@ -352,4 +349,33 @@ func dedupAndSortStrings(in []string) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+func extractStringValuesDeep(v any) []string {
+	var result []string
+
+	switch vv := v.(type) {
+	case string:
+		if s := normalizeModelName(vv); s != "" {
+			result = append(result, s)
+		}
+	case []string:
+		for _, item := range vv {
+			result = append(result, extractStringValuesDeep(item)...)
+		}
+	case []any:
+		for _, item := range vv {
+			result = append(result, extractStringValuesDeep(item)...)
+		}
+	case map[string]any:
+		for _, item := range vv {
+			result = append(result, extractStringValuesDeep(item)...)
+		}
+	case map[string]string:
+		for _, item := range vv {
+			result = append(result, extractStringValuesDeep(item)...)
+		}
+	}
+
+	return result
 }

@@ -7,6 +7,13 @@ helm install temporal temporal   --repo https://go.temporal.io/helm-charts   --v
 
 kubectl exec -it -n temporal temporal-admintools-775fdd59b7-tz2bz -- bash
 
+
+temporal workflow terminate \
+--namespace comfy-temporal-scheduler \
+--query 'ExecutionStatus="Running"' \
+--reason "force cleanup old workflows" \
+--yes
+
 它的目标是把 AI 工作流任务稳定地分发到多个 ComfyUI 节点执行，并且支持：
 
 - API 接入任务

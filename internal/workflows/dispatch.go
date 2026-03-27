@@ -158,8 +158,8 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 
 		nodeAO := workflow.ActivityOptions{
 			TaskQueue:              node.TaskQueue,
-			ScheduleToCloseTimeout: time.Duration(max(estimated.EstimatedSeconds, 300)+600) * time.Second,
-			StartToCloseTimeout:    time.Duration(max(estimated.EstimatedSeconds, 300)+300) * time.Second,
+			ScheduleToCloseTimeout: time.Duration(60) * time.Second,
+			StartToCloseTimeout:    time.Duration(60) * time.Second,
 			HeartbeatTimeout:       10 * time.Second,
 			WaitForCancellation:    true,
 			RetryPolicy:            &temporal.RetryPolicy{MaximumAttempts: 1},
@@ -281,7 +281,7 @@ func DispatchComfyTaskWorkflow(ctx workflow.Context, task types.ComfyTask) (type
 	return types.PromptResult{}, temporal.NewNonRetryableApplicationError(finalMessage, lastErrCode, nil)
 }
 
-func max(a, b int) int {
+func m(a, b int) int {
 	if a > b {
 		return a
 	}

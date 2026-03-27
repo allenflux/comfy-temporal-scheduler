@@ -121,7 +121,7 @@ func (r *RedisRegistry) getNode(ctx context.Context, nodeID string) (types.NodeI
 }
 
 func (r *RedisRegistry) nodeWarmModelsKey(nodeID string) string {
-	return fmt.Sprintf("%s:nodes:%s:warm_models", r.prefix, nodeID)
+	return fmt.Sprintf("%s:warm_models:nodes:%s:warm_models", r.prefix, nodeID)
 }
 
 func (r *RedisRegistry) SetNodeWarmModels(ctx context.Context, nodeID string, warmModels []string, ttl time.Duration) error {

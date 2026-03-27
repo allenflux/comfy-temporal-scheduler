@@ -173,7 +173,6 @@ func (u *Uploader) newClient(ctx context.Context) (*s3.Client, error) {
 }
 
 func (u *Uploader) healthCheck(ctx context.Context, client *s3.Client) error {
-	// 用 HeadBucket，逻辑最贴你 Python 的 ensure / check bucket
 	_, err := client.HeadBucket(ctx, &s3.HeadBucketInput{
 		Bucket: aws.String(u.cfg.Bucket),
 	})

@@ -1,6 +1,7 @@
 package main
 
 import (
+	common_tools "comfy-temporal-scheduler/internal/common-tools"
 	"comfy-temporal-scheduler/internal/temporalx"
 	"context"
 	"log"
@@ -52,7 +53,6 @@ func main() {
 					VRAMSafetyRatio: cfg.NodeAgent.VRAMSafetyRatio,
 					LastHeartbeatAt: time.Now(),
 				}
-				//gpu, err := metrics.ReadFirstGPU(ctx)
 				// 通过comfy获取gpu状态信息
 				gpu, err := cc.ReadFirstGPU(ctx)
 				if err == nil {
@@ -63,6 +63,13 @@ func main() {
 					node.TotalVRAMMB = cfg.NodeAgent.TotalVRAMMB
 					node.FreeVRAMMB = cfg.NodeAgent.TotalVRAMMB
 				}
+
+				loadedModels, err := cc.GetLoadedModels(ctx)
+				if err != nil {
+					loadedModels = nil
+				}
+				node.LoadedModels = common_tools.NormalizeStringSlice(loadedModels)
+
 				if err := reg.UpsertNode(ctx, node, 20*time.Second); err != nil {
 					log.Printf("registry heartbeat failed: %v", err)
 				}

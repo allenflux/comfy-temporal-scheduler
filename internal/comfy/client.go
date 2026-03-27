@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -309,4 +310,135 @@ func (c *Client) GetResultOutputs(ctx context.Context, promptID string) ([]types
 
 	items := c.ExtractResultOutputs(outputs)
 	return items, history, nil
+}
+
+func (c *Client) GetModels(ctx context.Context) ([]string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/models", nil)
+	if err != nil {
+		return nil, err
+	}
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode/100 != 2 {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
+		return nil, fmt.Errorf("get models status=%d body=%s", resp.StatusCode, string(body))
+	}
+
+	var data any
+	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+		return nil, err
+	}
+
+	return flattenStringValues(data), nil
+}
+
+func (c *Client) GetModelsByFolder(ctx context.Context, folder string) ([]string, error) {
+	folder = strings.TrimSpace(folder)
+	if folder == "" {
+		return nil, errors.New("folder is required")
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/models/"+url.PathEscape(folder), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode/100 != 2 {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
+		return nil, fmt.Errorf("get models by folder status=%d folder=%s body=%s", resp.StatusCode, folder, string(body))
+	}
+
+	var data any
+	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+		return nil, err
+	}
+
+	return flattenStringValues(data), nil
+}
+
+func (c *Client) GetLoadedModels(ctx context.Context) ([]string, error) {
+	stats, err := c.GetSystemStats(ctx)
+	if err != nil {
+		return nil, err
+	}
+
+	keys := []string{
+		"loaded_models",
+		"models_loaded",
+		"current_loaded_models",
+		"loaded_checkpoints",
+		"loaded_loras",
+	}
+
+	resultMap := make(map[string]struct{})
+	for _, key := range keys {
+		values := flattenStringValues(stats[key])
+		for _, v := range values {
+			v = strings.TrimSpace(v)
+			if v == "" {
+				continue
+			}
+			resultMap[v] = struct{}{}
+		}
+	}
+
+	if len(resultMap) == 0 {
+		return nil, errors.New("loaded models not exposed by current ComfyUI server")
+	}
+
+	result := make([]string, 0, len(resultMap))
+	for model := range resultMap {
+		result = append(result, model)
+	}
+	sort.Strings(result)
+	return result, nil
+}
+
+func flattenStringValues(v any) []string {
+	resultMap := make(map[string]struct{})
+	collectStringValues(v, resultMap)
+
+	result := make([]string, 0, len(resultMap))
+	for s := range resultMap {
+		result = append(result, s)
+	}
+	sort.Strings(result)
+	return result
+}
+
+func collectStringValues(v any, out map[string]struct{}) {
+	switch vv := v.(type) {
+	case string:
+		vv = strings.TrimSpace(vv)
+		if vv != "" {
+			out[vv] = struct{}{}
+		}
+	case []string:
+		for _, item := range vv {
+			collectStringValues(item, out)
+		}
+	case []any:
+		for _, item := range vv {
+			collectStringValues(item, out)
+		}
+	case map[string]any:
+		for _, item := range vv {
+			collectStringValues(item, out)
+		}
+	case map[string]string:
+		for _, item := range vv {
+			collectStringValues(item, out)
+		}
+	}
 }

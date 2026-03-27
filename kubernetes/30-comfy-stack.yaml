@@ -28,7 +28,7 @@ spec:
       labels:
         app: comfy-stack
     spec:
-      runtimeClassName: nvidia-cdi
+      runtimeClassName: nvidia
       nodeSelector:
         gpu-node: "true"
       containers:
@@ -37,6 +37,15 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8188
+          env:
+            - name: POD_INDEX
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.labels['apps.kubernetes.io/pod-index']
+            - name: CUDA_DEVICE_ORDER
+              value: "PCI_BUS_ID"
+            - name: CUDA_VISIBLE_DEVICES
+              value: "$(POD_INDEX)"
           volumeMounts:
             - name: models
               mountPath: /app/ComfyUI/models

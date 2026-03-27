@@ -1,10 +1,10 @@
 package service
 
 import (
+	"comfy-temporal-scheduler/internal/selector"
 	"context"
 	"encoding/json"
 	"log"
-	"strings"
 	"time"
 
 	"comfy-temporal-scheduler/internal/config"
@@ -18,6 +18,19 @@ type SchedulerService struct {
 	repo *repo.TaskRepo
 	tc   *temporalx.Client
 	cfg  config.Config
+}
+
+type dispatchPolicy struct {
+	BurstLimit int
+	Pace       time.Duration
+	Reason     string
+}
+
+var defaultDispatchPolicy = dispatchPolicy{
+	// workflow_type 目前没有统一命名规范，默认先走保守策略。
+	BurstLimit: 1,
+	Pace:       3 * time.Second,
+	Reason:     "default_conservative",
 }
 
 func NewSchedulerService(r *repo.TaskRepo, tc *temporalx.Client, cfg config.Config) *SchedulerService {
@@ -42,13 +55,14 @@ func (s *SchedulerService) DispatchBatch(ctx context.Context, limit int) error {
 		return err
 	}
 
-	effectiveLimit := s.dispatchBurstLimit(workflowType, limit)
+	policy := s.dispatchPolicyFromTasks(tasks, limit)
+	effectiveLimit := policy.BurstLimit
 	if effectiveLimit > 0 && len(tasks) > effectiveLimit {
 		tasks = tasks[:effectiveLimit]
 	}
-	pace := s.dispatchPace(workflowType)
+	pace := policy.Pace
 
-	log.Printf("dispatch batch workflow_type=%s fetched=%d effective=%d pace=%s", workflowType, len(tasks), effectiveLimit, pace)
+	log.Printf("dispatch batch workflow_type=%s fetched=%d effective=%d pace=%s policy_reason=%s", workflowType, len(tasks), effectiveLimit, pace, policy.Reason)
 
 	for i, rec := range tasks {
 		if i > 0 && pace > 0 {
@@ -84,41 +98,84 @@ func (s *SchedulerService) dispatchOne(ctx context.Context, rec model.DispatchTa
 	return s.repo.MarkScheduled(ctx, rec.TaskID, workflowID, runID, "")
 }
 
-func (s *SchedulerService) dispatchBurstLimit(workflowType string, requested int) int {
+func (s *SchedulerService) dispatchPolicyFromTasks(tasks []model.DispatchTask, requested int) dispatchPolicy {
 	if requested <= 0 {
-		return requested
+		return defaultDispatchPolicy
+	}
+	if len(tasks) == 0 {
+		return defaultDispatchPolicy
 	}
 
-	wt := strings.ToLower(workflowType)
-	switch {
-	case strings.Contains(wt, "video"), strings.Contains(wt, "wan"), strings.Contains(wt, "heavy"), strings.Contains(wt, "upscale"):
-		if requested > 1 {
-			return 1
+	strongRefs := map[string]struct{}{}
+	weakRefs := map[string]struct{}{}
+
+	for _, rec := range tasks {
+		var task types.ComfyTask
+		if err := json.Unmarshal([]byte(rec.Payload), &task); err != nil {
+			continue
 		}
-		return requested
-	case strings.Contains(wt, "img2img"), strings.Contains(wt, "inpaint"), strings.Contains(wt, "flux"):
-		if requested > 2 {
-			return 2
+		req := selector.ExtractWorkflowModelRequirements(task.WorkflowJSON)
+		for _, m := range req.StrongRefs {
+			if m == "" {
+				continue
+			}
+			strongRefs[m] = struct{}{}
 		}
-		return requested
-	default:
-		if requested > 3 {
-			return 3
+		for _, m := range req.WeakRefs {
+			if m == "" {
+				continue
+			}
+			weakRefs[m] = struct{}{}
 		}
-		return requested
 	}
+
+	strongCount := len(strongRefs)
+	weakCount := len(weakRefs)
+
+	policy := defaultDispatchPolicy
+	policy.BurstLimit = minInt(policy.BurstLimit, requested)
+
+	switch {
+	case strongCount >= 2:
+		policy.BurstLimit = 1
+		policy.Pace = 5 * time.Second
+		policy.Reason = "multi_strong_models"
+	case strongCount == 1 && weakCount >= 3:
+		policy.BurstLimit = 1
+		policy.Pace = 4 * time.Second
+		policy.Reason = "single_strong_many_weak_models"
+	case strongCount == 1:
+		policy.BurstLimit = minInt(2, requested)
+		policy.Pace = 2 * time.Second
+		policy.Reason = "single_strong_model"
+	case weakCount >= 4:
+		policy.BurstLimit = 1
+		policy.Pace = 3 * time.Second
+		policy.Reason = "many_weak_models"
+	case weakCount >= 1:
+		policy.BurstLimit = minInt(2, requested)
+		policy.Pace = 1500 * time.Millisecond
+		policy.Reason = "weak_models_only"
+	default:
+		policy.BurstLimit = minInt(2, requested)
+		policy.Pace = 1 * time.Second
+		policy.Reason = "no_models_detected"
+	}
+
+	if policy.BurstLimit <= 0 {
+		policy.BurstLimit = 1
+	}
+	if policy.Pace <= 0 {
+		policy.Pace = defaultDispatchPolicy.Pace
+	}
+	return policy
 }
 
-func (s *SchedulerService) dispatchPace(workflowType string) time.Duration {
-	wt := strings.ToLower(workflowType)
-	switch {
-	case strings.Contains(wt, "video"), strings.Contains(wt, "wan"), strings.Contains(wt, "heavy"), strings.Contains(wt, "upscale"):
-		return 5 * time.Second
-	case strings.Contains(wt, "img2img"), strings.Contains(wt, "inpaint"), strings.Contains(wt, "flux"):
-		return 2 * time.Second
-	default:
-		return 1 * time.Second
+func minInt(a, b int) int {
+	if a < b {
+		return a
 	}
+	return b
 }
 
 func backoffDuration(attempt int) time.Duration {

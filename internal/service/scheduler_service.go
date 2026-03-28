@@ -20,7 +20,7 @@ type SchedulerService struct {
 	cfg  config.Config
 }
 
-const earlyRetryLead = 30 * time.Second
+const earlyRetryLead = 100 * time.Second
 
 type dispatchPolicy struct {
 	IntraPace      time.Duration

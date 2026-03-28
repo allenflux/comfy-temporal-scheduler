@@ -79,6 +79,18 @@ func (s *SchedulerService) DispatchBatch(ctx context.Context, limit int) error {
 	if err != nil {
 		return err
 	}
+	fetchedTaskIDs := make([]string, 0, len(tasks))
+	for _, t := range tasks {
+		fetchedTaskIDs = append(fetchedTaskIDs, t.TaskID)
+	}
+	defer func() {
+		if len(fetchedTaskIDs) == 0 {
+			return
+		}
+		if err := s.repo.RequeueStillDispatchingTasks(context.Background(), fetchedTaskIDs); err != nil {
+			log.Printf("dispatch batch requeue still-dispatching tasks failed workflow_type=%s count=%d err=%v", workflowType, len(fetchedTaskIDs), err)
+		}
+	}()
 	if len(tasks) == 0 {
 		log.Printf(
 			"dispatch batch workflow_type=%s in_flight=%d limit=%d available=%d fetched=0 planned=0 policy_reason=empty_fetch",
@@ -91,8 +103,8 @@ func (s *SchedulerService) DispatchBatch(ctx context.Context, limit int) error {
 	plan = capDispatchPlan(plan, policy, available)
 
 	log.Printf(
-		"dispatch batch workflow_type=%s in_flight=%d limit=%d available=%d fetched=%d planned=%d intra_pace=%s inter_shape_pace=%s policy_reason=%s",
-		workflowType, inFlight, limit, available, len(tasks), len(plan),
+		"dispatch batch workflow_type=%s in_flight=%d limit=%d available=%d fetched=%d planned=%d undispatched_cleanup=%d intra_pace=%s inter_shape_pace=%s policy_reason=%s",
+		workflowType, inFlight, limit, available, len(tasks), len(plan), len(tasks)-len(plan),
 		policy.IntraPace, policy.InterShapePace, policy.Reason,
 	)
 

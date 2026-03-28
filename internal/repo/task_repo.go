@@ -293,3 +293,20 @@ func (r *TaskRepo) CountInFlightByWorkflowType(ctx context.Context, workflowType
 	}
 	return int(count), nil
 }
+
+func (r *TaskRepo) RequeueStillDispatchingTasks(ctx context.Context, taskIDs []string) error {
+	if len(taskIDs) == 0 {
+		return nil
+	}
+
+	now := time.Now()
+	return r.db.WithContext(ctx).
+		Model(&model.DispatchTask{}).
+		Where("task_id IN ?", taskIDs).
+		Where("status = ?", model.TaskStatusDispatching).
+		Updates(map[string]any{
+			"status":              model.TaskStatusPending,
+			"dispatch_started_at": nil,
+			"updated_at":          now,
+		}).Error
+}

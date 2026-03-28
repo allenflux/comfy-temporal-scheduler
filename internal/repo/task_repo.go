@@ -273,26 +273,178 @@ func (r *TaskRepo) FetchAndMarkDispatchingByWorkflowType(
 	return tasks, err
 }
 
-func (r *TaskRepo) CountInFlightByWorkflowType(ctx context.Context, workflowType string) (int, error) {
+// 返回值：
+// - workflowType
+// - borrowedRetry: 是否是“提前借用 retry 窗口”选出来的
+
+func (r *TaskRepo) PickNextRetryableWorkflowTypeWithLead(ctx context.Context, lead time.Duration) (string, bool, error) {
+	now := time.Now()
+
+	type row struct {
+		WorkflowType string
+	}
+
+	// 1) 先挑“正常可发”的：
+	// - pending
+	// - failed_retryable 且 next_retry_at 已到时间
+	var normal row
+	err := r.db.WithContext(ctx).
+		Model(&model.DispatchTask{}).
+		Select("workflow_type").
+		Where(`
+			(status = ?) OR
+			(status = ? AND next_retry_at IS NOT NULL AND next_retry_at <= ?)
+		`, model.TaskStatusPending, model.TaskStatusFailedRetryable, now).
+		Order("priority DESC").
+		Order("created_at ASC").
+		Limit(1).
+		Scan(&normal).Error
+	if err != nil {
+		return "", false, err
+	}
+	if normal.WorkflowType != "" {
+		return normal.WorkflowType, false, nil
+	}
+
+	// 2) 没有正常可发任务时，才提前借用一小段 retry 窗口
+	if lead <= 0 {
+		return "", false, nil
+	}
+
+	borrowUntil := now.Add(lead)
+
+	var early row
+	err = r.db.WithContext(ctx).
+		Model(&model.DispatchTask{}).
+		Select("workflow_type").
+		Where("status = ?", model.TaskStatusFailedRetryable).
+		Where("next_retry_at IS NOT NULL AND next_retry_at > ? AND next_retry_at <= ?", now, borrowUntil).
+		Order("next_retry_at ASC").
+		Order("priority DESC").
+		Order("created_at ASC").
+		Limit(1).
+		Scan(&early).Error
+	if err != nil {
+		return "", false, err
+	}
+	if early.WorkflowType != "" {
+		return early.WorkflowType, true, nil
+	}
+
+	return "", false, nil
+}
+
+// lead > 0 时：
+// 只有“正常可发任务一个都没有”，才允许提前拿一小段 failed_retryable。
+
+func (r *TaskRepo) FetchAndMarkDispatchingByWorkflowTypeWithLead(ctx context.Context, workflowType string, limit int, lead time.Duration) ([]model.DispatchTask, error) {
+	if workflowType == "" || limit <= 0 {
+		return nil, nil
+	}
+
+	now := time.Now()
+	borrowUntil := now.Add(lead)
+
+	var picked []model.DispatchTask
+
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// 1) 先拿正常可发任务：
+		// - pending
+		// - 已到点的 failed_retryable
+		if err := tx.
+			Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
+			Model(&model.DispatchTask{}).
+			Where("workflow_type = ?", workflowType).
+			Where(`
+				(status = ?) OR
+				(status = ? AND next_retry_at IS NOT NULL AND next_retry_at <= ?)
+			`, model.TaskStatusPending, model.TaskStatusFailedRetryable, now).
+			Order("priority DESC").
+			Order("created_at ASC").
+			Limit(limit).
+			Find(&picked).Error; err != nil {
+			return err
+		}
+
+		// 2) 只有当正常可发任务一个都没有时，才提前借用 retryable
+		if len(picked) == 0 && lead > 0 {
+			if err := tx.
+				Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
+				Model(&model.DispatchTask{}).
+				Where("workflow_type = ?", workflowType).
+				Where("status = ?", model.TaskStatusFailedRetryable).
+				Where("next_retry_at IS NOT NULL AND next_retry_at > ? AND next_retry_at <= ?", now, borrowUntil).
+				Order("next_retry_at ASC").
+				Order("priority DESC").
+				Order("created_at ASC").
+				Limit(limit).
+				Find(&picked).Error; err != nil {
+				return err
+			}
+		}
+
+		if len(picked) == 0 {
+			return nil
+		}
+
+		ids := make([]uint64, 0, len(picked))
+		for _, rec := range picked {
+			ids = append(ids, rec.ID)
+		}
+
+		return tx.Model(&model.DispatchTask{}).
+			Where("id IN ?", ids).
+			Updates(map[string]any{
+				"status":              model.TaskStatusDispatching,
+				"dispatch_started_at": now,
+				"updated_at":          now,
+			}).Error
+	})
+
+	if err != nil {
+		return nil, err
+	}
+
+	return picked, nil
+}
+
+// in-flight 统计：
+// 1. dispatching / scheduled / running 都算
+// 2. 下一批“很快要到时间”的 failed_retryable 也算，避免 dispatcher 又继续猛发
+
+func (r *TaskRepo) CountInFlightByWorkflowType(ctx context.Context, workflowType string, retryLead time.Duration) (int, error) {
 	if workflowType == "" {
 		return 0, nil
 	}
+
+	now := time.Now()
+	borrowUntil := now.Add(retryLead)
 
 	var count int64
 	err := r.db.WithContext(ctx).
 		Model(&model.DispatchTask{}).
 		Where("workflow_type = ?", workflowType).
-		Where("status IN ?", []string{
-			model.TaskStatusDispatching,
-			model.TaskStatusScheduled,
-			model.TaskStatusRunning,
-		}).
+		Where(
+			r.db.Where("status IN ?", []string{
+				model.TaskStatusDispatching,
+				model.TaskStatusScheduled,
+				model.TaskStatusRunning,
+			}).Or(
+				"status = ? AND next_retry_at IS NOT NULL AND next_retry_at <= ?",
+				model.TaskStatusFailedRetryable,
+				borrowUntil,
+			),
+		).
 		Count(&count).Error
 	if err != nil {
 		return 0, err
 	}
+
 	return int(count), nil
 }
+
+// 这一步是防止 dispatching 漏发：
+// 本轮抓出来但没真正发出去的任务，结束时回滚到 pending。
 
 func (r *TaskRepo) RequeueStillDispatchingTasks(ctx context.Context, taskIDs []string) error {
 	if len(taskIDs) == 0 {

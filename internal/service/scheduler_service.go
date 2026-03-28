@@ -1,7 +1,6 @@
 package service
 
 import (
-	"comfy-temporal-scheduler/internal/selector"
 	"context"
 	"encoding/json"
 	"log"
@@ -10,6 +9,7 @@ import (
 	"comfy-temporal-scheduler/internal/config"
 	"comfy-temporal-scheduler/internal/model"
 	"comfy-temporal-scheduler/internal/repo"
+	"comfy-temporal-scheduler/internal/selector"
 	"comfy-temporal-scheduler/internal/temporalx"
 	"comfy-temporal-scheduler/internal/types"
 )
@@ -41,7 +41,15 @@ func NewSchedulerService(r *repo.TaskRepo, tc *temporalx.Client, cfg config.Conf
 	}
 }
 
+// DispatchBatch 设计目标：
+// 1. 不漏任务：只控制“本轮发多少”，不丢弃任务；剩余任务留给下一轮。
+// 2. 减少 OOM：优先同 strong shape 发车，并对 mixed shape / weak refs 多的任务收紧本轮发车数量。
+// 3. 控制堆叠：先看当前 workflow_type 的 in-flight（dispatching/scheduled/running），本轮只补足空余容量。
 func (s *SchedulerService) DispatchBatch(ctx context.Context, limit int) error {
+	if limit <= 0 {
+		return nil
+	}
+
 	workflowType, err := s.repo.PickNextRetryableWorkflowType(ctx)
 	if err != nil {
 		return err
@@ -50,16 +58,47 @@ func (s *SchedulerService) DispatchBatch(ctx context.Context, limit int) error {
 		return nil
 	}
 
-	tasks, err := s.repo.FetchAndMarkDispatchingByWorkflowType(ctx, workflowType, limit)
+	// 当前同 workflowType 已经在飞的任务：
+	// dispatching / scheduled / running
+	// 这些都应该算占坑，避免“上一轮还没消费完，这一轮继续派”。
+	inFlight, err := s.repo.CountInFlightByWorkflowType(ctx, workflowType)
 	if err != nil {
 		return err
 	}
 
-	plan, policy := s.buildDispatchPlan(tasks, limit)
+	available := limit - inFlight
+	if available <= 0 {
+		log.Printf(
+			"dispatch batch skip workflow_type=%s reason=inflight_saturated limit=%d in_flight=%d",
+			workflowType, limit, inFlight,
+		)
+		return nil
+	}
 
-	log.Printf("dispatch batch workflow_type=%s fetched=%d planned=%d intra_pace=%s inter_shape_pace=%s policy_reason=%s", workflowType, len(tasks), len(plan), policy.IntraPace, policy.InterShapePace, policy.Reason)
+	tasks, err := s.repo.FetchAndMarkDispatchingByWorkflowType(ctx, workflowType, available)
+	if err != nil {
+		return err
+	}
+	if len(tasks) == 0 {
+		log.Printf(
+			"dispatch batch workflow_type=%s in_flight=%d limit=%d available=%d fetched=0 planned=0 policy_reason=empty_fetch",
+			workflowType, inFlight, limit, available,
+		)
+		return nil
+	}
+
+	plan, policy := s.buildDispatchPlan(tasks, available)
+	plan = capDispatchPlan(plan, policy, available)
+
+	log.Printf(
+		"dispatch batch workflow_type=%s in_flight=%d limit=%d available=%d fetched=%d planned=%d intra_pace=%s inter_shape_pace=%s policy_reason=%s",
+		workflowType, inFlight, limit, available, len(tasks), len(plan),
+		policy.IntraPace, policy.InterShapePace, policy.Reason,
+	)
 
 	var lastShape string
+	consecutiveFailures := 0
+
 	for i, item := range plan {
 		if i > 0 {
 			pace := policy.IntraPace
@@ -76,8 +115,25 @@ func (s *SchedulerService) DispatchBatch(ctx context.Context, limit int) error {
 		}
 
 		if err := s.dispatchOne(ctx, item.Rec); err != nil {
-			log.Printf("dispatch one failed task_id=%s workflow_type=%s shape=%s err=%v", item.Rec.TaskID, workflowType, item.ShapeKey, err)
+			consecutiveFailures++
+			log.Printf(
+				"dispatch one failed task_id=%s workflow_type=%s shape=%s consecutive_failures=%d err=%v",
+				item.Rec.TaskID, workflowType, item.ShapeKey, consecutiveFailures, err,
+			)
+
+			// 连续失败时提前停这一轮，避免调度层已经不顺还继续猛灌。
+			// 不会漏任务，因为未派发的任务还留在 DB 里，后续轮次会继续拿。
+			if consecutiveFailures >= 2 {
+				log.Printf(
+					"dispatch batch stop early workflow_type=%s reason=consecutive_failures planned=%d dispatched_index=%d",
+					workflowType, len(plan), i,
+				)
+				break
+			}
+			continue
 		}
+
+		consecutiveFailures = 0
 		lastShape = item.ShapeKey
 	}
 
@@ -89,7 +145,15 @@ func (s *SchedulerService) dispatchOne(ctx context.Context, rec model.DispatchTa
 	if err := json.Unmarshal([]byte(rec.Payload), &task); err != nil {
 		next := time.Now().Add(30 * time.Second)
 		final := rec.ScheduleAttempt+1 >= rec.MaxScheduleAttempt
-		_ = s.repo.MarkDispatchFailed(ctx, rec.TaskID, "INVALID_PAYLOAD", cut(err.Error(), 900), next, rec.ScheduleAttempt+1, final)
+		_ = s.repo.MarkDispatchFailed(
+			ctx,
+			rec.TaskID,
+			"INVALID_PAYLOAD",
+			cut(err.Error(), 900),
+			next,
+			rec.ScheduleAttempt+1,
+			final,
+		)
 		return err
 	}
 
@@ -97,7 +161,15 @@ func (s *SchedulerService) dispatchOne(ctx context.Context, rec model.DispatchTa
 	if err != nil {
 		next := time.Now().Add(backoffDuration(rec.ScheduleAttempt + 1))
 		final := rec.ScheduleAttempt+1 >= rec.MaxScheduleAttempt
-		_ = s.repo.MarkDispatchFailed(ctx, rec.TaskID, "TEMPORAL_START_FAILED", cut(err.Error(), 900), next, rec.ScheduleAttempt+1, final)
+		_ = s.repo.MarkDispatchFailed(
+			ctx,
+			rec.TaskID,
+			"TEMPORAL_START_FAILED",
+			cut(err.Error(), 900),
+			next,
+			rec.ScheduleAttempt+1,
+			final,
+		)
 		return err
 	}
 
@@ -151,24 +223,31 @@ func (s *SchedulerService) dispatchPolicyFromTasks(tasks []model.DispatchTask, r
 	}
 
 	switch {
+	// 同 shape，最适合连续发，优先吃 warm model，减少频繁切模。
 	case uniqueShapes == 1 && !mixedEmptyStrong:
 		policy.IntraPace = 300 * time.Millisecond
 		policy.InterShapePace = 300 * time.Millisecond
 		if maxWeakCountPerTask >= 4 {
+			// 同 strong refs，但 weak refs 很多，说明仍然偏重，放慢一点。
 			policy.IntraPace = 1200 * time.Millisecond
 			policy.InterShapePace = 1200 * time.Millisecond
 			policy.Reason = "same_shape_many_weak"
 		} else {
 			policy.Reason = "same_shape"
 		}
+
+	// strong refs 提取不出来，最危险，尽量保守。
 	case uniqueShapes == 1 && mixedEmptyStrong:
 		policy.IntraPace = 1500 * time.Millisecond
 		policy.InterShapePace = 1500 * time.Millisecond
 		policy.Reason = "same_empty_shape"
+
+	// mixed shape 容易切模、容易打爆，必须放慢。
 	case uniqueShapes >= 2:
 		policy.IntraPace = 800 * time.Millisecond
 		policy.InterShapePace = 5 * time.Second
 		policy.Reason = "mixed_shapes"
+
 	default:
 		policy.Reason = "fallback"
 	}
@@ -231,6 +310,10 @@ type dispatchPlanItem struct {
 	ShapeKey string
 }
 
+// buildDispatchPlan 会把同 strong shape 的任务分组，然后轮转生成发车顺序。
+// 这样可以：
+// 1. 尽量优先同模型任务靠近
+// 2. mixed 时避免一次性把某一种 shape 全部打出去
 func (s *SchedulerService) buildDispatchPlan(tasks []model.DispatchTask, requested int) ([]dispatchPlanItem, dispatchPolicy) {
 	policy := s.dispatchPolicyFromTasks(tasks, requested)
 	if len(tasks) == 0 {
@@ -239,6 +322,7 @@ func (s *SchedulerService) buildDispatchPlan(tasks []model.DispatchTask, request
 
 	groups := make(map[string][]model.DispatchTask)
 	order := make([]string, 0, len(tasks))
+
 	for _, rec := range tasks {
 		shapeKey := s.taskStrongShapeKey(rec)
 		if _, ok := groups[shapeKey]; !ok {
@@ -256,7 +340,10 @@ func (s *SchedulerService) buildDispatchPlan(tasks []model.DispatchTask, request
 			if len(bucket) == 0 {
 				continue
 			}
-			plan = append(plan, dispatchPlanItem{Rec: bucket[0], ShapeKey: shapeKey})
+			plan = append(plan, dispatchPlanItem{
+				Rec:      bucket[0],
+				ShapeKey: shapeKey,
+			})
 			groups[shapeKey] = bucket[1:]
 			if len(groups[shapeKey]) > 0 {
 				remaining = true
@@ -265,6 +352,38 @@ func (s *SchedulerService) buildDispatchPlan(tasks []model.DispatchTask, request
 	}
 
 	return plan, policy
+}
+
+// capDispatchPlan 只控制“本轮最多发多少”，不会丢任务。
+// 没发出去的任务仍然留在库里，后续轮次继续发。
+// 这层主要是为减少 OOM，故意让重场景更保守。
+func capDispatchPlan(plan []dispatchPlanItem, policy dispatchPolicy, requested int) []dispatchPlanItem {
+	if len(plan) == 0 {
+		return plan
+	}
+
+	capN := requested
+	if capN <= 0 || capN > len(plan) {
+		capN = len(plan)
+	}
+
+	switch policy.Reason {
+	case "same_shape_many_weak":
+		capN = minInt(capN, 2)
+	case "same_empty_shape":
+		capN = minInt(capN, 1)
+	case "mixed_shapes":
+		capN = minInt(capN, 2)
+	case "default_conservative", "fallback", "no_parsed_tasks":
+		capN = minInt(capN, 2)
+	case "same_shape":
+		// 同 shape 是最安全的情况，允许按 available 全量发。
+	}
+
+	if capN >= len(plan) {
+		return plan
+	}
+	return plan[:capN]
 }
 
 func (s *SchedulerService) taskStrongShapeKey(rec model.DispatchTask) string {

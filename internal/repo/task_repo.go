@@ -272,3 +272,24 @@ func (r *TaskRepo) FetchAndMarkDispatchingByWorkflowType(
 
 	return tasks, err
 }
+
+func (r *TaskRepo) CountInFlightByWorkflowType(ctx context.Context, workflowType string) (int, error) {
+	if workflowType == "" {
+		return 0, nil
+	}
+
+	var count int64
+	err := r.db.WithContext(ctx).
+		Model(&model.DispatchTask{}).
+		Where("workflow_type = ?", workflowType).
+		Where("status IN ?", []string{
+			model.TaskStatusDispatching,
+			model.TaskStatusScheduled,
+			model.TaskStatusRunning,
+		}).
+		Count(&count).Error
+	if err != nil {
+		return 0, err
+	}
+	return int(count), nil
+}
